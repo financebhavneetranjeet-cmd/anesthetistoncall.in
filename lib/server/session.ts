@@ -21,15 +21,15 @@ export async function createSession(userId: string): Promise<void> {
   jar.set(COOKIE_NAME, token, { httpOnly: true, secure: true, sameSite: "lax", path: "/", expires });
 }
 
-export type SessionUser = { id: string; mobile: string; role: string; status: string; hospitalId: string | null; hospitalApprovalStatus: string | null };
+export type SessionUser = { id: string; mobile: string; fullName: string; role: string; status: string; hospitalId: string | null; hospitalApprovalStatus: string | null; clinicianId: string | null; clinicianVerificationStatus: string | null };
 
 export async function getSessionUser(): Promise<SessionUser | null> {
   if (!env.DB) return null;
   const token = (await cookies()).get(COOKIE_NAME)?.value;
   if (!token) return null;
   const tokenHash = await sha256(token);
-  return env.DB.prepare(`SELECT u.id, u.mobile, u.role, u.status, h.id AS hospitalId, h.approval_status AS hospitalApprovalStatus
-    FROM sessions s JOIN users u ON u.id = s.user_id LEFT JOIN hospitals h ON h.owner_user_id = u.id
+  return env.DB.prepare(`SELECT u.id, u.mobile, u.full_name AS fullName, u.role, u.status, h.id AS hospitalId, h.approval_status AS hospitalApprovalStatus, cp.id AS clinicianId, cp.verification_status AS clinicianVerificationStatus
+    FROM sessions s JOIN users u ON u.id = s.user_id LEFT JOIN hospitals h ON h.owner_user_id = u.id LEFT JOIN clinician_profiles cp ON cp.user_id = u.id
     WHERE s.token_hash = ? AND datetime(s.expires_at) > CURRENT_TIMESTAMP LIMIT 1`).bind(tokenHash).first<SessionUser>();
 }
 

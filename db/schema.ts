@@ -47,5 +47,29 @@ export const sessions = sqliteTable("sessions", {
   createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
 }, (table) => [index("sessions_user_idx").on(table.userId), index("sessions_expiry_idx").on(table.expiresAt)]);
 
+export const clinicianProfiles = sqliteTable("clinician_profiles", {
+  id: text("id").primaryKey(),
+  userId: text("user_id").notNull().references(() => users.id),
+  stateCouncil: text("state_council").notNull().default("Punjab Medical Council"),
+  registrationNumber: text("registration_number").notNull(),
+  qualification: text("qualification").notNull(),
+  city: text("city").notNull().default("Amritsar"),
+  verificationStatus: text("verification_status", { enum: ["pending", "verified", "rejected"] }).notNull().default("pending"),
+  availabilityStatus: text("availability_status", { enum: ["unavailable", "available"] }).notNull().default("unavailable"),
+  availableUntil: text("available_until"),
+  createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+}, (table) => [uniqueIndex("clinician_registration_unique").on(table.stateCouncil, table.registrationNumber), uniqueIndex("clinician_user_unique").on(table.userId), index("clinician_available_idx").on(table.verificationStatus, table.availabilityStatus, table.availableUntil)]);
+
+export const verificationDocuments = sqliteTable("verification_documents", {
+  id: text("id").primaryKey(),
+  userId: text("user_id").notNull().references(() => users.id),
+  objectKey: text("object_key").notNull().unique(),
+  fileName: text("file_name").notNull(),
+  contentType: text("content_type").notNull(),
+  sizeBytes: integer("size_bytes").notNull(),
+  documentType: text("document_type", { enum: ["pmc_certificate", "identity", "qualification"] }).notNull(),
+  createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+}, (table) => [index("verification_documents_user_idx").on(table.userId)]);
+
 export type User = typeof users.$inferSelect;
 export type NewUser = typeof users.$inferInsert;
