@@ -36,7 +36,16 @@ export const otpChallenges = sqliteTable("otp_challenges", {
   purpose: text("purpose", { enum: ["login", "registration", "mobile_verification"] }).notNull(),
   status: text("status", { enum: ["pending", "verified", "expired", "failed"] }).notNull().default("pending"), attemptCount: integer("attempt_count").notNull().default(0),
   expiresAt: text("expires_at").notNull(), createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+  verifiedAt: text("verified_at"), consumedAt: text("consumed_at"),
 }, (table) => [index("otp_mobile_status_idx").on(table.mobile, table.status)]);
+
+export const sessions = sqliteTable("sessions", {
+  id: text("id").primaryKey(),
+  tokenHash: text("token_hash").notNull().unique(),
+  userId: text("user_id").notNull().references(() => users.id),
+  expiresAt: text("expires_at").notNull(),
+  createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+}, (table) => [index("sessions_user_idx").on(table.userId), index("sessions_expiry_idx").on(table.expiresAt)]);
 
 export type User = typeof users.$inferSelect;
 export type NewUser = typeof users.$inferInsert;

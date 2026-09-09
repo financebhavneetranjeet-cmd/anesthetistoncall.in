@@ -1,0 +1,39 @@
+import { env } from "cloudflare:workers";
+import { cookies } from "next/headers";
+
+const COOKIE_NAME = "aoc_session";
+const SESSION_DAYS = 14;
+
+async function sha256(value: string): Promise<string> {
+  const bytes = new TextEncoder().encode(value);
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+export async function createSession(userId: string): Promise<void> {
+  if (!env.DB) throw new Error("Database unavailable");
+  const token = `${crypto.randomUUID()}${crypto.randomUUID()}`;
+  const tokenHash = await sha256(token);
+  const expires = new Date(Date.now() + SESSION_DAYS * 86_400_000);
+  await env.DB.prepare("INSERT INTO sessions (id, token_hash, user_id, expires_at) VALUES (?, ?, ?, ?)")
+    .bind(crypto.randomUUID(), tokenHash, userId, expires.toISOString()).run();
+  const jar = await cookies();
+  jar.set(COOKIE_NAME, token, { httpOnly: true, secure: true, sameSite: "lax", path: "/", expires });
+}
+
+export type SessionUser = { id: string; mobile: string; role: string; status: string; hospitalId: string | null; hospitalApprovalStatus: string | null };
+
+export async function getSessionUser(): Promise<SessionUser | null> {
+  if (!env.DB) return null;
+  const token = (await cookies()).get(COOKIE_NAME)?.value;
+  if (!token) return null;
+  const tokenHash = await sha256(token);
+  return env.DB.prepare(`SELECT u.id, u.mobile, u.role, u.status, h.id AS hospitalId, h.approval_status AS hospitalApprovalStatus
+    FROM sessions s JOIN users u ON u.id = s.user_id LEFT JOIN hospitals h ON h.owner_user_id = u.id
+    WHERE s.token_hash = ? AND datetime(s.expires_at) > CURRENT_TIMESTAMP LIMIT 1`).bind(tokenHash).first<SessionUser>();
+}
+
+export async function clearSession(): Promise<void> {
+  const jar = await cookies();
+  jar.delete(COOKIE_NAME);
+}
