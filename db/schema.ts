@@ -1,0 +1,42 @@
+import { sql } from "drizzle-orm";
+import { index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+
+export const USER_ROLES = ["hospital", "anesthetist", "surgeon", "admin"] as const;
+export const USER_STATUSES = ["pending", "verified", "suspended"] as const;
+
+export const users = sqliteTable("users", {
+  id: text("id").primaryKey(), mobile: text("mobile").notNull(), email: text("email"), fullName: text("full_name").notNull(),
+  role: text("role", { enum: USER_ROLES }).notNull(), status: text("status", { enum: USER_STATUSES }).notNull().default("pending"),
+  medicalRegistrationNumber: text("medical_registration_number"), createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+  updatedAt: text("updated_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+}, (table) => [uniqueIndex("users_mobile_unique").on(table.mobile), index("users_role_idx").on(table.role)]);
+
+export const hospitals = sqliteTable("hospitals", {
+  id: text("id").primaryKey(), ownerUserId: text("owner_user_id").notNull().references(() => users.id), name: text("name").notNull(),
+  address: text("address").notNull(), city: text("city").notNull().default("Amritsar"), googlePlaceId: text("google_place_id"),
+  latitude: text("latitude"), longitude: text("longitude"), approvalStatus: text("approval_status", { enum: ["pending", "approved", "rejected"] }).notNull().default("pending"),
+  createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+}, (table) => [index("hospitals_owner_idx").on(table.ownerUserId)]);
+
+export const cases = sqliteTable("cases", {
+  id: text("id").primaryKey(), hospitalId: text("hospital_id").notNull().references(() => hospitals.id), procedureName: text("procedure_name").notNull(),
+  anaesthesiaType: text("anaesthesia_type").notNull(), scheduledAt: text("scheduled_at").notNull(), offeredFeePaise: integer("offered_fee_paise").notNull(),
+  status: text("status", { enum: ["pending_approval", "open", "assigned", "cancelled", "completed"] }).notNull().default("pending_approval"),
+  createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+}, (table) => [index("cases_hospital_idx").on(table.hospitalId), index("cases_status_idx").on(table.status)]);
+
+export const caseResponses = sqliteTable("case_responses", {
+  id: text("id").primaryKey(), caseId: text("case_id").notNull().references(() => cases.id), clinicianUserId: text("clinician_user_id").notNull().references(() => users.id),
+  proposedFeePaise: integer("proposed_fee_paise"), status: text("status", { enum: ["available", "accepted", "declined", "withdrawn"] }).notNull().default("available"),
+  createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+}, (table) => [uniqueIndex("case_response_unique").on(table.caseId, table.clinicianUserId)]);
+
+export const otpChallenges = sqliteTable("otp_challenges", {
+  id: text("id").primaryKey(), mobile: text("mobile").notNull(), providerRequestId: text("provider_request_id"),
+  purpose: text("purpose", { enum: ["login", "registration", "mobile_verification"] }).notNull(),
+  status: text("status", { enum: ["pending", "verified", "expired", "failed"] }).notNull().default("pending"), attemptCount: integer("attempt_count").notNull().default(0),
+  expiresAt: text("expires_at").notNull(), createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+}, (table) => [index("otp_mobile_status_idx").on(table.mobile, table.status)]);
+
+export type User = typeof users.$inferSelect;
+export type NewUser = typeof users.$inferInsert;
