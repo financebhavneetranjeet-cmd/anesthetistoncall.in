@@ -1,0 +1,2 @@
+import {requireChatGPTUser} from "../../chatgpt-auth";import {isAdmin} from "@/lib/server/admin";import Link from "next/link";import {AdminCaseList} from "./admin-case-list";
+export const dynamic="force-dynamic";export default async function AdminCasesPage(){await requireChatGPTUser("/admin/cases");if(!(await isAdmin()))return <main className="grid min-h-screen place-items-center"><p>Admin access required. <Link href="/">Home</Link></p></main>;return <AdminCaseList/>}

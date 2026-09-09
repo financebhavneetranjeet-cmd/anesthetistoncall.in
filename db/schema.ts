@@ -22,14 +22,31 @@ export const cases = sqliteTable("cases", {
   id: text("id").primaryKey(), hospitalId: text("hospital_id").notNull().references(() => hospitals.id), procedureName: text("procedure_name").notNull(),
   anaesthesiaType: text("anaesthesia_type").notNull(), scheduledAt: text("scheduled_at").notNull(), offeredFeePaise: integer("offered_fee_paise").notNull(),
   status: text("status", { enum: ["pending_approval", "open", "assigned", "cancelled", "completed"] }).notNull().default("pending_approval"),
+  urgency: text("urgency", { enum: ["routine", "urgent", "emergency"] }).notNull().default("routine"),
+  durationMinutes: integer("duration_minutes"), publicNotes: text("public_notes"),
+  assignedClinicianUserId: text("assigned_clinician_user_id").references(() => users.id),
+  approvedAt: text("approved_at"), assignedAt: text("assigned_at"), closedAt: text("closed_at"),
   createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
 }, (table) => [index("cases_hospital_idx").on(table.hospitalId), index("cases_status_idx").on(table.status)]);
 
 export const caseResponses = sqliteTable("case_responses", {
   id: text("id").primaryKey(), caseId: text("case_id").notNull().references(() => cases.id), clinicianUserId: text("clinician_user_id").notNull().references(() => users.id),
-  proposedFeePaise: integer("proposed_fee_paise"), status: text("status", { enum: ["available", "accepted", "declined", "withdrawn"] }).notNull().default("available"),
+  proposedFeePaise: integer("proposed_fee_paise"), status: text("status", { enum: ["available", "accepted", "declined", "withdrawn"] }).notNull().default("available"), message: text("message"),
+  updatedAt: text("updated_at").notNull().default(sql`CURRENT_TIMESTAMP`),
   createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
 }, (table) => [uniqueIndex("case_response_unique").on(table.caseId, table.clinicianUserId)]);
+
+export const casePrivateDetails = sqliteTable("case_private_details", {
+  id: text("id").primaryKey(), caseId: text("case_id").notNull().references(() => cases.id), patientInitials: text("patient_initials"),
+  patientAge: integer("patient_age"), contactPhone: text("contact_phone"), locationInstructions: text("location_instructions"), clinicalNotes: text("clinical_notes"),
+  createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+}, (table) => [uniqueIndex("case_private_details_case_unique").on(table.caseId)]);
+
+export const notifications = sqliteTable("notifications", {
+  id: text("id").primaryKey(), userId: text("user_id").references(() => users.id), audienceRole: text("audience_role", { enum: USER_ROLES }),
+  caseId: text("case_id").references(() => cases.id), kind: text("kind").notNull(), title: text("title").notNull(), body: text("body").notNull(),
+  readAt: text("read_at"), createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+}, (table) => [index("notifications_user_idx").on(table.userId, table.createdAt), index("notifications_role_idx").on(table.audienceRole, table.createdAt)]);
 
 export const otpChallenges = sqliteTable("otp_challenges", {
   id: text("id").primaryKey(), mobile: text("mobile").notNull(), providerRequestId: text("provider_request_id"),

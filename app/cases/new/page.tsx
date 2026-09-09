@@ -1,0 +1,2 @@
+import { getSessionUser } from "@/lib/server/session";import { NewCaseForm } from "./new-case-form";import Link from "next/link";
+export const dynamic="force-dynamic";export default async function NewCasePage(){const user=await getSessionUser();if(!user||user.role!=="hospital"||user.hospitalApprovalStatus!=="approved")return <main className="grid min-h-screen place-items-center p-4"><div><h1 className="text-2xl font-bold">Approved hospital access required</h1><Link href="/cases" className="text-blue-700">Return to cases</Link></div></main>;return <NewCaseForm/>}
