@@ -1,0 +1,2 @@
+import{requireChatGPTUser}from"../../chatgpt-auth";import{isAdmin}from"@/lib/server/admin";import Link from"next/link";import{AdminControlCentre}from"./admin-control-centre";
+export const dynamic="force-dynamic";export default async function AdminControlPage(){await requireChatGPTUser("/admin/control");if(!(await isAdmin()))return <main className="grid min-h-screen place-items-center"><p>Admin access required. <Link href="/">Home</Link></p></main>;return <AdminControlCentre/>}

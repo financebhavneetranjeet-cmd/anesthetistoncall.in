@@ -2,6 +2,7 @@ import { env } from "cloudflare:workers";
 import { isAdmin } from "@/lib/server/admin";
 import { jsonError, jsonOk } from "@/lib/server/http";
 import { notifyUser } from "@/lib/server/notifications";
+import { recordAdminAudit } from "@/lib/server/audit";
 export async function POST(_: Request, { params }: { params: Promise<{ id: string }> }) {
   if (!(await isAdmin())) return jsonError("Admin access required.", 403);
   if (!env.DB) return jsonError("Database unavailable.", 503);
@@ -11,5 +12,6 @@ export async function POST(_: Request, { params }: { params: Promise<{ id: strin
   const clinicians = await env.DB.prepare("SELECT u.id, u.mobile FROM users u JOIN clinician_profiles cp ON cp.user_id = u.id WHERE u.status = 'verified' AND cp.verification_status = 'verified'").all<{id:string;mobile:string}>();
   await env.DB.prepare("UPDATE cases SET status = 'open', approved_at = CURRENT_TIMESTAMP WHERE id = ? AND status='pending_approval'").bind(id).run();
   let alerted=0; for(const c of clinicians.results){const notice=await notifyUser({userId:c.id,caseId:id,kind:"case_open",title:"New approved case",body:`${row.procedureName} is open for bids.`,dedupeKey:`case_open:${id}:${c.id}`,mobile:c.mobile});if(notice.created)alerted++;}
+  await recordAdminAudit("case_approved", "case", id, `${alerted} clinicians alerted`);
   return jsonOk({ case: { id, status: "open" }, alertedClinicians: alerted });
 }

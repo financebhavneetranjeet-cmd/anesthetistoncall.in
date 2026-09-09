@@ -51,9 +51,13 @@ export const notifications = sqliteTable("notifications", {
 export const notificationDeliveries = sqliteTable("notification_deliveries", {
   id: text("id").primaryKey(), notificationId: text("notification_id").notNull().references(() => notifications.id),
   channel: text("channel", { enum: ["in_app", "sms", "whatsapp"] }).notNull(),
-  status: text("status", { enum: ["sent", "failed", "skipped"] }).notNull(), providerRequestId: text("provider_request_id"), errorCode: text("error_code"),
+  status: text("status", { enum: ["sent", "failed", "skipped"] }).notNull(), providerRequestId: text("provider_request_id"), errorCode: text("error_code"), retryCount: integer("retry_count").notNull().default(0),
   attemptedAt: text("attempted_at").notNull().default(sql`CURRENT_TIMESTAMP`),
 }, (table) => [uniqueIndex("notification_delivery_unique").on(table.notificationId, table.channel), index("notification_delivery_status_idx").on(table.status, table.attemptedAt)]);
+
+export const adminAuditLogs = sqliteTable("admin_audit_logs", {
+  id: text("id").primaryKey(), actorEmail: text("actor_email").notNull(), action: text("action").notNull(), targetType: text("target_type").notNull(), targetId: text("target_id").notNull(), details: text("details"), createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+}, (table) => [index("admin_audit_created_idx").on(table.createdAt), index("admin_audit_target_idx").on(table.targetType, table.targetId)]);
 
 export const otpChallenges = sqliteTable("otp_challenges", {
   id: text("id").primaryKey(), mobile: text("mobile").notNull(), providerRequestId: text("provider_request_id"),

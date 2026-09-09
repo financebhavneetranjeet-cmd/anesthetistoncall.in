@@ -1,6 +1,7 @@
 import { env } from "cloudflare:workers";
 import { isAdmin } from "@/lib/server/admin";
 import { jsonError, jsonOk } from "@/lib/server/http";
+import { recordAdminAudit } from "@/lib/server/audit";
 
 export async function POST(_request: Request, context: { params: Promise<{ id: string }> }) {
   if (!await isAdmin()) return jsonError("Admin access required.", 403, "ADMIN_REQUIRED");
@@ -13,5 +14,6 @@ export async function POST(_request: Request, context: { params: Promise<{ id: s
     env.DB.prepare("UPDATE clinician_profiles SET verification_status = 'verified' WHERE id = ?").bind(id),
     env.DB.prepare("UPDATE users SET status = 'verified', updated_at = CURRENT_TIMESTAMP WHERE id = ?").bind(clinician.userId),
   ]);
+  await recordAdminAudit("clinician_approved", "clinician", id);
   return jsonOk({ clinician: { id, verificationStatus: "verified" } });
 }
