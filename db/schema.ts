@@ -21,7 +21,7 @@ export const hospitals = sqliteTable("hospitals", {
 export const cases = sqliteTable("cases", {
   id: text("id").primaryKey(), hospitalId: text("hospital_id").notNull().references(() => hospitals.id), procedureName: text("procedure_name").notNull(),
   anaesthesiaType: text("anaesthesia_type").notNull(), scheduledAt: text("scheduled_at").notNull(), offeredFeePaise: integer("offered_fee_paise").notNull(),
-  status: text("status", { enum: ["pending_approval", "open", "assigned", "cancelled", "completed"] }).notNull().default("pending_approval"),
+  status: text("status", { enum: ["pending_approval", "open", "offered", "assigned", "cancelled", "completed"] }).notNull().default("pending_approval"),
   urgency: text("urgency", { enum: ["routine", "urgent", "emergency"] }).notNull().default("routine"),
   durationMinutes: integer("duration_minutes"), publicNotes: text("public_notes"),
   assignedClinicianUserId: text("assigned_clinician_user_id").references(() => users.id),
@@ -31,7 +31,7 @@ export const cases = sqliteTable("cases", {
 
 export const caseResponses = sqliteTable("case_responses", {
   id: text("id").primaryKey(), caseId: text("case_id").notNull().references(() => cases.id), clinicianUserId: text("clinician_user_id").notNull().references(() => users.id),
-  proposedFeePaise: integer("proposed_fee_paise"), status: text("status", { enum: ["available", "accepted", "declined", "withdrawn"] }).notNull().default("available"), message: text("message"),
+  proposedFeePaise: integer("proposed_fee_paise"), status: text("status", { enum: ["available", "selected", "accepted", "declined", "withdrawn"] }).notNull().default("available"), message: text("message"),
   updatedAt: text("updated_at").notNull().default(sql`CURRENT_TIMESTAMP`),
   createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
 }, (table) => [uniqueIndex("case_response_unique").on(table.caseId, table.clinicianUserId)]);
@@ -45,8 +45,15 @@ export const casePrivateDetails = sqliteTable("case_private_details", {
 export const notifications = sqliteTable("notifications", {
   id: text("id").primaryKey(), userId: text("user_id").references(() => users.id), audienceRole: text("audience_role", { enum: USER_ROLES }),
   caseId: text("case_id").references(() => cases.id), kind: text("kind").notNull(), title: text("title").notNull(), body: text("body").notNull(),
-  readAt: text("read_at"), createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
-}, (table) => [index("notifications_user_idx").on(table.userId, table.createdAt), index("notifications_role_idx").on(table.audienceRole, table.createdAt)]);
+  dedupeKey: text("dedupe_key"), readAt: text("read_at"), createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+}, (table) => [index("notifications_user_idx").on(table.userId, table.createdAt), index("notifications_role_idx").on(table.audienceRole, table.createdAt), uniqueIndex("notifications_dedupe_unique").on(table.dedupeKey)]);
+
+export const notificationDeliveries = sqliteTable("notification_deliveries", {
+  id: text("id").primaryKey(), notificationId: text("notification_id").notNull().references(() => notifications.id),
+  channel: text("channel", { enum: ["in_app", "sms", "whatsapp"] }).notNull(),
+  status: text("status", { enum: ["sent", "failed", "skipped"] }).notNull(), providerRequestId: text("provider_request_id"), errorCode: text("error_code"),
+  attemptedAt: text("attempted_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+}, (table) => [uniqueIndex("notification_delivery_unique").on(table.notificationId, table.channel), index("notification_delivery_status_idx").on(table.status, table.attemptedAt)]);
 
 export const otpChallenges = sqliteTable("otp_challenges", {
   id: text("id").primaryKey(), mobile: text("mobile").notNull(), providerRequestId: text("provider_request_id"),

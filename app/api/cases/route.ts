@@ -16,7 +16,7 @@ export async function GET() {
   if (!user || user.status !== "verified") return jsonError("Verified member access required.", 403, "VERIFIED_MEMBER_REQUIRED");
   const clinician = (user.role === "anesthetist" || user.role === "surgeon") && user.clinicianVerificationStatus === "verified";
   if (!clinician && user.role !== "hospital") return jsonError("Case access unavailable.", 403);
-  const where = user.role === "hospital" ? "c.hospital_id = ?" : "(c.status = 'open' OR (c.status = 'assigned' AND c.assigned_clinician_user_id = ?))";
+  const where = user.role === "hospital" ? "c.hospital_id = ?" : "(c.status = 'open' OR (c.status IN ('offered','assigned') AND c.assigned_clinician_user_id = ?))";
   const query = `SELECT c.id, c.procedure_name AS procedureName, c.anaesthesia_type AS anaesthesiaType, c.scheduled_at AS scheduledAt, c.offered_fee_paise AS offeredFeePaise, c.status, c.urgency, c.duration_minutes AS durationMinutes, c.public_notes AS publicNotes, c.assigned_clinician_user_id AS assignedClinicianUserId, h.name AS hospitalName, (SELECT COUNT(*) FROM case_responses r WHERE r.case_id = c.id AND r.status = 'available') AS bidCount FROM cases c JOIN hospitals h ON h.id = c.hospital_id WHERE ${where} ORDER BY c.scheduled_at ASC`;
   const result = await env.DB.prepare(query).bind(user.role === "hospital" ? user.hospitalId : user.id).all();
   return jsonOk({ cases: result.results });
@@ -34,7 +34,7 @@ export async function POST(request: Request) {
   await env.DB.batch([
     env.DB.prepare("INSERT INTO cases (id, hospital_id, procedure_name, anaesthesia_type, scheduled_at, offered_fee_paise, urgency, duration_minutes, public_notes, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending_approval')").bind(caseId, user.hospitalId, d.procedureName, d.anaesthesiaType, d.scheduledAt, d.offeredFeeRupees * 100, d.urgency, d.durationMinutes ?? null, d.publicNotes ?? null),
     env.DB.prepare("INSERT INTO case_private_details (id, case_id, patient_initials, patient_age, contact_phone, location_instructions, clinical_notes) VALUES (?, ?, ?, ?, ?, ?, ?)").bind(crypto.randomUUID(), caseId, d.patientInitials ?? null, d.patientAge ?? null, d.contactPhone ?? null, d.locationInstructions ?? null, d.clinicalNotes ?? null),
-    env.DB.prepare("INSERT INTO notifications (id, audience_role, case_id, kind, title, body) VALUES (?, 'admin', ?, 'case_pending', 'Case awaiting approval', ?)").bind(crypto.randomUUID(), caseId, `${d.procedureName} requires review.`),
+    env.DB.prepare("INSERT OR IGNORE INTO notifications (id, audience_role, case_id, kind, title, body, dedupe_key) VALUES (?, 'admin', ?, 'case_pending', 'Case awaiting approval', ?, ?)").bind(crypto.randomUUID(), caseId, `${d.procedureName} requires review.`, `admin:case_pending:${caseId}`),
   ]);
   return jsonOk({ case: { id: caseId, status: "pending_approval" } }, 201);
 }

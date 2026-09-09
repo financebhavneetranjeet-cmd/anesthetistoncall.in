@@ -1,0 +1,2 @@
+import Link from "next/link";import {getSessionUser}from"@/lib/server/session";import{NotificationCentre}from"./notification-centre";
+export const dynamic="force-dynamic";export default async function NotificationsPage(){const user=await getSessionUser();if(!user)return <main className="grid min-h-screen place-items-center"><div><h1 className="text-2xl font-bold">Login required</h1><Link href="/login" className="text-blue-700">Login with OTP</Link></div></main>;return <NotificationCentre/>}

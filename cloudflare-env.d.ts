@@ -4,6 +4,8 @@ declare namespace Cloudflare {
     BUCKET?: R2Bucket;
     MSG91_AUTH_KEY?: string;
     MSG91_TEMPLATE_ID?: string;
+    MSG91_FLOW_ID?: string;
+    MSG91_WHATSAPP_TEMPLATE_ID?: string;
     GOOGLE_MAPS_API_KEY?: string;
     ADMIN_EMAILS?: string;
   }
