@@ -25,8 +25,8 @@ export function LoginForm({ signedInName }: { signedInName: string | null }) {
     setBusy(true); setError(null);
     try {
       const response = await fetch("/api/otp/send", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mobile: result.data, purpose: "login" }) });
-      const data = await response.json();
-      if (!response.ok || !data.ok) throw new Error(data.error?.message ?? "Unable to send OTP.");
+      const data = await response.json() as { ok?: boolean; challengeId?: string; redirectTo?: string; error?: { message?: string } };
+      if (!response.ok || !data.ok || !data.challengeId) throw new Error(data.error?.message ?? "Unable to send OTP.");
       setChallengeId(data.challengeId); setOtp(""); setStep("otp");
     } catch (error) { setError(error instanceof Error ? error.message : "Unable to send OTP."); }
     finally { setBusy(false); }
@@ -37,7 +37,7 @@ export function LoginForm({ signedInName }: { signedInName: string | null }) {
     setBusy(true); setError(null);
     try {
       const response = await fetch("/api/otp/verify", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ challengeId, otp: result.data }) });
-      const data = await response.json();
+      const data = await response.json() as { ok?: boolean; challengeId?: string; redirectTo?: string; error?: { message?: string } };
       if (!response.ok || !data.ok || data.redirectTo !== "/cases") throw new Error(data.error?.message ?? "Unable to sign in.");
       window.location.assign("/cases");
     } catch (error) { setError(error instanceof Error ? error.message : "Unable to sign in."); setBusy(false); }
