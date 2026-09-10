@@ -3,6 +3,8 @@ declare namespace Cloudflare {
     DB?: D1Database;
     BUCKET?: R2Bucket;
     MSG91_AUTH_KEY?: string;
+    MSG91_WIDGET_ID?: string;
+    MSG91_WIDGET_TOKEN?: string;
     MSG91_TEMPLATE_ID?: string;
     MSG91_FLOW_ID?: string;
     MSG91_WHATSAPP_TEMPLATE_ID?: string;

@@ -1,0 +1,38 @@
+import { env } from "cloudflare:workers";
+import { z } from "zod";
+import { mobileSchema } from "@/lib/auth/otp";
+import { jsonError, jsonOk } from "@/lib/server/http";
+import { createSession } from "@/lib/server/session";
+
+const schema = z.object({ mobile: mobileSchema, purpose: z.enum(["login", "registration"]), accessToken: z.string().min(20).max(12000).refine(value => value.split(".").length === 3) });
+export async function GET() {
+  if (!env.MSG91_AUTH_KEY || !env.MSG91_WIDGET_ID || !env.MSG91_WIDGET_TOKEN) return jsonError("Mobile verification is being configured. Please try again later.", 503, "MSG91_NOT_CONFIGURED");
+  const response = jsonOk({ widgetId: env.MSG91_WIDGET_ID, tokenAuth: env.MSG91_WIDGET_TOKEN });
+  response.headers.set("Cache-Control", "no-store");
+  return response;
+}
+export async function POST(request: Request) {
+  if (!env.DB || !env.MSG91_AUTH_KEY) return jsonError("Mobile verification is unavailable.", 503, "MSG91_NOT_CONFIGURED");
+  const parsed = schema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) return jsonError("Invalid mobile verification request.");
+  const { mobile, purpose, accessToken } = parsed.data;
+  try {
+    // Only trust the provider's server response, never browser claims or decoded JWT content.
+    const response = await fetch("https://control.msg91.com/api/v5/widget/verifyAccessToken", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ authkey: env.MSG91_AUTH_KEY, "access-token": accessToken }), signal: AbortSignal.timeout(15000) });
+    const result = await response.json() as Record<string, unknown>;
+    const identifier = result.identifier ?? result.mobile ?? result.phone ?? result.message;
+    const verifiedMobile = typeof identifier === "string" && /^\+?91[6-9]\d{9}$/.test(identifier) ? identifier.replace(/^\+/, "") : null;
+    if (!response.ok || result.type !== "success" || verifiedMobile !== `91${mobile}`) return jsonError("The verified mobile does not match. Please verify this number again.", 401, "OTP_NOT_VERIFIED");
+    const user = purpose === "login" ? await env.DB.prepare("SELECT id, status FROM users WHERE mobile = ? LIMIT 1").bind(mobile).first<{ id: string; status: string }>() : null;
+    if (purpose === "login" && (!user || user.status === "suspended")) return jsonError("This account cannot sign in. Register first or contact the administrator.", 403, "LOGIN_UNAVAILABLE");
+    // A deterministic UUID prevents the same provider token being exchanged twice, including concurrent requests.
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(accessToken));
+    const hex = [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, "0")).join("");
+    const id = `${hex.slice(0,8)}-${hex.slice(8,12)}-4${hex.slice(13,16)}-8${hex.slice(17,20)}-${hex.slice(20,32)}`;
+    const expiresAt = new Date(Date.now() + 10 * 60000).toISOString();
+    const inserted = await env.DB.prepare("INSERT OR IGNORE INTO otp_challenges (id, mobile, purpose, status, attempt_count, expires_at, verified_at, consumed_at) VALUES (?, ?, ?, 'verified', 0, ?, CURRENT_TIMESTAMP, ?)").bind(id, mobile, purpose, expiresAt, purpose === "login" ? new Date().toISOString() : null).run();
+    if (!inserted.meta.changes) return jsonError("This verification has already been used. Please verify again.", 409, "OTP_ALREADY_USED");
+    if (user) { await createSession(user.id); return jsonOk({ redirectTo: "/cases" }); }
+    return jsonOk({ challengeId: id, mobile });
+  } catch { return jsonError("Mobile verification is temporarily unavailable. Please retry.", 502, "OTP_VERIFY_FAILED"); }
+}
