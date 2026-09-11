@@ -1,10 +1,10 @@
 import { env } from "cloudflare:workers";
-import { getSessionUser } from "@/lib/server/session";
+import { getSessionUser, isVerifiedPlatformUser } from "@/lib/server/session";
 import { jsonError, jsonOk } from "@/lib/server/http";
 
 export async function GET() {
   const viewer = await getSessionUser();
-  if (!viewer || viewer.status !== "verified") return jsonError("Verified member access required.", 403, "VERIFIED_MEMBER_REQUIRED");
+  if (!isVerifiedPlatformUser(viewer)) return jsonError("Verified member access required.", 403, "VERIFIED_MEMBER_REQUIRED");
   if (!env.DB) return jsonError("Database unavailable.", 503, "DB_UNAVAILABLE");
   const result = await env.DB.prepare(`SELECT u.full_name AS fullName, u.role, cp.qualification, cp.city,
     CASE WHEN cp.availability_status = 'available' AND datetime(cp.available_until) > CURRENT_TIMESTAMP THEN 'available' ELSE 'unavailable' END AS availabilityStatus,

@@ -23,6 +23,18 @@ export async function createSession(userId: string): Promise<void> {
 
 export type SessionUser = { id: string; mobile: string; fullName: string; role: string; status: string; hospitalId: string | null; hospitalApprovalStatus: string | null; clinicianId: string | null; clinicianVerificationStatus: string | null };
 
+export function isApprovedHospital(user: SessionUser | null): user is SessionUser {
+  return Boolean(user && user.role === "hospital" && user.status === "verified" && user.hospitalId && user.hospitalApprovalStatus === "approved");
+}
+
+export function isVerifiedClinician(user: SessionUser | null): user is SessionUser {
+  return Boolean(user && (user.role === "anesthetist" || user.role === "surgeon") && user.status === "verified" && user.clinicianId && user.clinicianVerificationStatus === "verified");
+}
+
+export function isVerifiedPlatformUser(user: SessionUser | null): user is SessionUser {
+  return Boolean(user && (user.role === "admin" ? user.status === "verified" : isApprovedHospital(user) || isVerifiedClinician(user)));
+}
+
 export async function getSessionUser(): Promise<SessionUser | null> {
   if (!env.DB) return null;
   const token = (await cookies()).get(COOKIE_NAME)?.value;

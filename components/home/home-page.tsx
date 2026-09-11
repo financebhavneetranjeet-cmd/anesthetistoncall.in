@@ -18,19 +18,23 @@ import {
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
-type Account = { fullName: string; role: string };
+type Account = { fullName: string; role: string; verified: boolean };
 
 export function HomePage({ account, chatgptName }: { account: Account | null; chatgptName: string | null }) {
   const [joinOpen, setJoinOpen] = useState(false);
 
-  const primaryHref = account?.role === "admin"
+  const primaryHref = account && !account.verified
+    ? "/account/pending"
+    : account?.role === "admin"
     ? "/admin"
     : account?.role === "hospital"
       ? "/cases/new"
       : account
         ? "/cases"
         : "/login";
-  const primaryLabel = account?.role === "admin"
+  const primaryLabel = account && !account.verified
+    ? "View verification status"
+    : account?.role === "admin"
     ? "Open admin panel"
     : account?.role === "hospital"
       ? "Post a hospital case"

@@ -1,6 +1,6 @@
 import { env } from "cloudflare:workers";
 import { z } from "zod";
-import { getSessionUser } from "@/lib/server/session";
+import { getSessionUser, isApprovedHospital, isVerifiedClinician } from "@/lib/server/session";
 import { jsonError, jsonOk } from "@/lib/server/http";
 
 const caseSchema = z.object({
@@ -13,9 +13,8 @@ const caseSchema = z.object({
 export async function GET() {
   if (!env.DB) return jsonError("Database unavailable.", 503, "DB_UNAVAILABLE");
   const user = await getSessionUser();
-  if (!user || user.status !== "verified") return jsonError("Verified member access required.", 403, "VERIFIED_MEMBER_REQUIRED");
-  const clinician = (user.role === "anesthetist" || user.role === "surgeon") && user.clinicianVerificationStatus === "verified";
-  if (!clinician && user.role !== "hospital") return jsonError("Case access unavailable.", 403);
+  const clinician = isVerifiedClinician(user);
+  if (!clinician && !isApprovedHospital(user)) return jsonError("Verified member access required.", 403, "VERIFIED_MEMBER_REQUIRED");
   const where = user.role === "hospital" ? "c.hospital_id = ?" : "(c.status = 'open' OR (c.status IN ('offered','assigned') AND c.assigned_clinician_user_id = ?))";
   const query = `SELECT c.id, c.procedure_name AS procedureName, c.anaesthesia_type AS anaesthesiaType, c.scheduled_at AS scheduledAt, c.offered_fee_paise AS offeredFeePaise, c.status, c.urgency, c.duration_minutes AS durationMinutes, c.public_notes AS publicNotes, c.assigned_clinician_user_id AS assignedClinicianUserId, h.name AS hospitalName, (SELECT COUNT(*) FROM case_responses r WHERE r.case_id = c.id AND r.status = 'available') AS bidCount FROM cases c JOIN hospitals h ON h.id = c.hospital_id WHERE ${where} ORDER BY c.scheduled_at ASC`;
   const result = await env.DB.prepare(query).bind(user.role === "hospital" ? user.hospitalId : user.id).all();
@@ -26,7 +25,7 @@ export async function POST(request: Request) {
   if (!env.DB) return jsonError("Database unavailable.", 503, "DB_UNAVAILABLE");
   const user = await getSessionUser();
   if (!user) return jsonError("Please login to post a case.", 401, "LOGIN_REQUIRED");
-  if (user.role !== "hospital" || user.status !== "verified" || user.hospitalApprovalStatus !== "approved" || !user.hospitalId) return jsonError("Only approved hospitals can post cases.", 403, "HOSPITAL_APPROVAL_REQUIRED");
+  if (!isApprovedHospital(user)) return jsonError("Only approved hospitals can post cases.", 403, "HOSPITAL_APPROVAL_REQUIRED");
   const parsed = caseSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return jsonError(parsed.error.issues[0]?.message ?? "Invalid case details.");
   if (new Date(parsed.data.scheduledAt).getTime() <= Date.now()) return jsonError("Scheduled time must be in the future.");

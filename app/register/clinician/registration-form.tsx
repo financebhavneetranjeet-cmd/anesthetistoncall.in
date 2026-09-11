@@ -2,37 +2,89 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { ArrowLeft, CheckCircle2, Clock3, FileCheck2, Loader2, Stethoscope } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Clock3, FileCheck2, Loader2, ShieldCheck, Stethoscope } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { verifyMobile } from "@/lib/auth/widget";
+import { verifyMobile, type MobileVerificationState } from "@/lib/auth/widget";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
-type Step = "details" | "document" | "pending";
-async function api<T>(url: string, options?: RequestInit): Promise<T> { const response = await fetch(url, { ...options, headers: options?.body instanceof FormData ? options.headers : { "Content-Type": "application/json", ...options?.headers } }); const data = await response.json() as T & { error?: { message?: string } }; if (!response.ok) throw new Error(data.error?.message ?? "Something went wrong."); return data; }
+type Step = "mobile" | "details" | "document" | "pending";
+
+async function api<T>(url: string, options?: RequestInit): Promise<T> {
+  const response = await fetch(url, { ...options, headers: options?.body instanceof FormData ? options.headers : { "Content-Type": "application/json", ...options?.headers } });
+  const data = await response.json() as T & { error?: { message?: string } };
+  if (!response.ok) throw new Error(data.error?.message ?? "Something went wrong.");
+  return data;
+}
 
 export function ClinicianRegistrationForm() {
-  const [step, setStep] = useState<Step>("details"); const [busy, setBusy] = useState(false); const [error, setError] = useState<string | null>(null);
-  const [role, setRole] = useState<"anesthetist" | "surgeon">("anesthetist"); const [fullName, setFullName] = useState(""); const [mobile, setMobile] = useState(""); const [email, setEmail] = useState("");
-  const [stateCouncil, setStateCouncil] = useState("Punjab Medical Council"); const [registrationNumber, setRegistrationNumber] = useState(""); const [qualification, setQualification] = useState(""); const [file, setFile] = useState<File | null>(null);
+  const [step, setStep] = useState<Step>("mobile");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [verificationState, setVerificationState] = useState<MobileVerificationState | null>(null);
+  const [challengeId, setChallengeId] = useState<string | null>(null);
+  const [role, setRole] = useState<"anesthetist" | "surgeon">("anesthetist");
+  const [fullName, setFullName] = useState("");
+  const [mobile, setMobile] = useState("");
+  const [email, setEmail] = useState("");
+  const [stateCouncil, setStateCouncil] = useState("Punjab Medical Council");
+  const [registrationNumber, setRegistrationNumber] = useState("");
+  const [qualification, setQualification] = useState("");
+  const [file, setFile] = useState<File | null>(null);
+
   async function sendOtp() {
-    if (fullName.trim().length < 2 || mobile.length !== 10 || registrationNumber.trim().length < 3 || qualification.trim().length < 2) return setError("Complete your contact and medical-registration details.");
+    setBusy(true); setError(null); setVerificationState("loading");
+    try {
+      const data = await verifyMobile(mobile, "registration", { onState: setVerificationState });
+      if (!data.challengeId) throw new Error("Mobile verification did not complete.");
+      setChallengeId(data.challengeId);
+      setVerificationState(null);
+      setStep("details");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Mobile verification failed.");
+      setVerificationState(null);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function submitRegistration() {
+    if (!challengeId) return setError("Verify your mobile number first.");
+    if (fullName.trim().length < 2 || registrationNumber.trim().length < 3 || qualification.trim().length < 2) return setError("Complete your contact and medical-registration details.");
     setBusy(true); setError(null);
     try {
-      const data = await verifyMobile(mobile, "registration");
-      if (!data.challengeId) throw new Error("Mobile verification did not complete.");
-      await api("/api/clinicians/register", { method: "POST", body: JSON.stringify({ challengeId: data.challengeId, fullName, mobile, email, role, stateCouncil, registrationNumber, qualification, city: "Amritsar" }) });
+      await api("/api/clinicians/register", { method: "POST", body: JSON.stringify({ challengeId, fullName, mobile, email, role, stateCouncil, registrationNumber, qualification, city: "Amritsar" }) });
       setStep("document");
-    } catch (cause) { setError((cause as Error).message); } finally { setBusy(false); }
+    } catch (cause) {
+      setError((cause as Error).message);
+    } finally {
+      setBusy(false);
+    }
   }
-  async function uploadDocument() { if (!file) return setError("Select your PMC certificate."); setBusy(true); setError(null); const form = new FormData(); form.set("file", file); form.set("documentType", "pmc_certificate"); try { await api("/api/clinicians/documents", { method: "POST", body: form }); setStep("pending"); } catch (cause) { setError((cause as Error).message); } finally { setBusy(false); } }
+
+  async function uploadDocument() {
+    if (!file) return setError("Select your PMC certificate.");
+    setBusy(true); setError(null);
+    const form = new FormData(); form.set("file", file); form.set("documentType", "pmc_certificate");
+    try {
+      await api("/api/clinicians/documents", { method: "POST", body: form });
+      setStep("pending");
+    } catch (cause) {
+      setError((cause as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return <main className="min-h-screen bg-[#f3f7fb] px-4 py-6 text-slate-950 sm:py-10"><div className="mx-auto max-w-3xl"><Link href="/" className="inline-flex items-center gap-2 text-sm font-semibold text-slate-600"><ArrowLeft className="size-4" /> Back to home</Link><div className="mt-6 overflow-hidden rounded-[2rem] border border-slate-200 bg-white shadow-[0_22px_70px_rgba(15,23,42,.1)]"><header className="bg-[#0b3159] p-6 text-white sm:p-9"><div className="flex items-center gap-3"><span className="grid size-11 place-items-center rounded-2xl bg-cyan-300 text-[#0b3159]"><Stethoscope /></span><div><p className="text-sm font-semibold uppercase tracking-[.12em] text-cyan-200">Doctor onboarding</p><h1 className="font-serif text-3xl font-semibold">Join the verified network</h1></div></div><p className="mt-5 text-sm text-blue-100">For anesthetists and surgeons currently serving Amritsar.</p></header><section className="p-6 sm:p-9">
-    {step === "details" && <div className="space-y-5"><div className="grid grid-cols-2 gap-2"><RoleButton active={role === "anesthetist"} onClick={() => setRole("anesthetist")} label="Anesthetist" /><RoleButton active={role === "surgeon"} onClick={() => setRole("surgeon")} label="Surgeon" /></div><div className="grid gap-4 sm:grid-cols-2"><Field label="Full name"><Input value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="As on PMC certificate" /></Field><Field label="Mobile number"><Input value={mobile} onChange={(e) => setMobile(e.target.value.replace(/\D/g, ""))} inputMode="numeric" maxLength={10} placeholder="10-digit mobile" /></Field></div><Field label="Email (optional)"><Input value={email} onChange={(e) => setEmail(e.target.value)} type="email" placeholder="doctor@example.com" /></Field><div className="border-t border-slate-200 pt-5"><h2 className="text-lg font-semibold">Medical registration</h2><div className="mt-4 grid gap-4 sm:grid-cols-2"><Field label="State medical council"><Select value={stateCouncil} onValueChange={(value) => setStateCouncil(value ?? "Punjab Medical Council")}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="Punjab Medical Council">Punjab Medical Council</SelectItem><SelectItem value="Other State Medical Council">Other State Medical Council</SelectItem></SelectContent></Select></Field><Field label="Registration number"><Input value={registrationNumber} onChange={(e) => setRegistrationNumber(e.target.value)} placeholder="PMC registration no." /></Field></div><div className="mt-4"><Field label="Qualification"><Input value={qualification} onChange={(e) => setQualification(e.target.value)} placeholder="e.g. MD Anaesthesia" /></Field></div></div><Button disabled={busy} onClick={sendOtp} className="h-12 w-full rounded-xl bg-blue-700">{busy && <Loader2 className="animate-spin" />} Verify mobile</Button></div>}
-    {step === "document" && <div className="space-y-6"><div><FileCheck2 className="size-10 text-blue-700" /><h2 className="mt-4 text-2xl font-semibold">Upload PMC certificate</h2><p className="mt-2 text-sm text-slate-500">PDF, JPG or PNG up to 5 MB. This document is private and visible only to admin.</p></div><Input type="file" accept="application/pdf,image/jpeg,image/png" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /><Button disabled={busy || !file} onClick={uploadDocument} className="h-12 w-full rounded-xl bg-emerald-600">{busy && <Loader2 className="animate-spin" />} Upload and submit for verification</Button></div>}
-    {step === "pending" && <div className="py-8 text-center"><span className="mx-auto grid size-16 place-items-center rounded-full bg-amber-100 text-amber-700"><Clock3 className="size-8" /></span><h2 className="mt-5 text-2xl font-semibold">PMC verification pending</h2><p className="mx-auto mt-3 max-w-md text-slate-600">Your certificate was uploaded securely. Availability and case responses unlock after verification.</p><Button asChild className="mt-7 rounded-xl bg-blue-700"><Link href="/">Return home</Link></Button></div>}
+    {step === "mobile" && <div className="space-y-6"><div><ShieldCheck className="size-10 text-blue-700" /><h2 className="mt-4 text-2xl font-semibold">Verify your mobile number</h2><p className="mt-2 text-sm text-slate-500">We will send an OTP before collecting your professional registration details.</p></div><Field label="Mobile number"><div className="flex"><span className="grid place-items-center rounded-l-md border border-r-0 border-slate-200 bg-slate-50 px-3 text-sm">+91</span><Input className="rounded-l-none" value={mobile} disabled={busy} onChange={(e) => setMobile(e.target.value.replace(/\D/g, ""))} inputMode="numeric" maxLength={10} placeholder="10-digit mobile" /></div></Field>{verificationState && <p role="status" aria-live="polite" className="rounded-xl bg-blue-50 p-3 text-sm font-medium text-blue-800">{verificationState === "loading" ? "Opening secure OTP verification…" : verificationState === "awaiting-otp" ? "OTP sent. Enter the code in the MSG91 verification window." : "OTP accepted. Preparing registration…"}</p>}<Button aria-busy={busy} disabled={busy} onClick={sendOtp} className="h-12 w-full rounded-xl bg-blue-700">{busy && <Loader2 className="animate-spin" />} Verify mobile with OTP</Button></div>}
+    {step === "details" && <div className="space-y-5"><div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900"><CheckCircle2 className="mr-2 inline size-5" /><strong>+91 {mobile}</strong> verified</div><div><h2 className="text-xl font-semibold">Choose your role</h2><p className="mt-1 text-sm text-slate-500">Professional accounts remain pending until admin verification.</p></div><div className="grid grid-cols-2 gap-2"><RoleButton active={role === "anesthetist"} onClick={() => setRole("anesthetist")} label="Anesthetist" /><RoleButton active={role === "surgeon"} onClick={() => setRole("surgeon")} label="Surgeon" /></div><div className="grid gap-4 sm:grid-cols-2"><Field label="Full name"><Input value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="As on PMC certificate" /></Field><Field label="Email (optional)"><Input value={email} onChange={(e) => setEmail(e.target.value)} type="email" placeholder="doctor@example.com" /></Field></div><div className="border-t border-slate-200 pt-5"><h2 className="text-lg font-semibold">Medical registration</h2><div className="mt-4 grid gap-4 sm:grid-cols-2"><Field label="State medical council"><Select value={stateCouncil} onValueChange={(value) => setStateCouncil(value ?? "Punjab Medical Council")}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="Punjab Medical Council">Punjab Medical Council</SelectItem><SelectItem value="Other State Medical Council">Other State Medical Council</SelectItem></SelectContent></Select></Field><Field label="Registration number"><Input value={registrationNumber} onChange={(e) => setRegistrationNumber(e.target.value)} placeholder="PMC registration no." /></Field></div><div className="mt-4"><Field label="Qualification"><Input value={qualification} onChange={(e) => setQualification(e.target.value)} placeholder="e.g. MD Anaesthesia" /></Field></div></div><Button aria-busy={busy} disabled={busy} onClick={submitRegistration} className="h-12 w-full rounded-xl bg-blue-700">{busy && <Loader2 className="animate-spin" />} Complete registration</Button></div>}
+    {step === "document" && <div className="space-y-6"><div><FileCheck2 className="size-10 text-blue-700" /><h2 className="mt-4 text-2xl font-semibold">Upload PMC certificate</h2><p className="mt-2 text-sm text-slate-500">PDF, JPG or PNG up to 5 MB. This document is private and visible only to admin.</p></div><Input type="file" accept="application/pdf,image/jpeg,image/png" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /><Button aria-busy={busy} disabled={busy || !file} onClick={uploadDocument} className="h-12 w-full rounded-xl bg-emerald-600">{busy && <Loader2 className="animate-spin" />} Upload and submit for verification</Button></div>}
+    {step === "pending" && <div className="py-8 text-center"><span className="mx-auto grid size-16 place-items-center rounded-full bg-amber-100 text-amber-700"><Clock3 className="size-8" /></span><h2 className="mt-5 text-2xl font-semibold">PMC verification pending</h2><p className="mx-auto mt-3 max-w-md text-slate-600">Your certificate was uploaded securely. Availability and case responses unlock after verification.</p><Button asChild className="mt-7 rounded-xl bg-blue-700"><Link href="/account/pending">View verification status</Link></Button></div>}
     {error && <p role="alert" className="mt-5 rounded-xl border border-red-200 bg-red-50 p-3 text-sm font-medium text-red-700">{error}</p>}
   </section></div></div></main>;
 }
+
 function Field({ label, children }: { label: string; children: React.ReactNode }) { return <div className="space-y-2"><Label>{label}</Label>{children}</div>; }
 function RoleButton({ active, onClick, label }: { active: boolean; onClick: () => void; label: string }) { return <button type="button" onClick={onClick} className={`rounded-xl border p-4 font-semibold ${active ? "border-blue-600 bg-blue-50 text-blue-800 ring-2 ring-blue-100" : "border-slate-200"}`}>{active && <CheckCircle2 className="mr-2 inline size-4" />}{label}</button>; }
