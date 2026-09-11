@@ -7,7 +7,13 @@ import { findLoginUser, loginAllowed } from "@/lib/server/login";
 
 const schema = z.object({ mobile: mobileSchema, purpose: z.enum(["login", "registration"]), accessToken: z.string().min(20).max(12000).refine(value => value.split(".").length === 3) });
 export async function GET() {
-  if (!env.MSG91_AUTH_KEY || !env.MSG91_WIDGET_ID || !env.MSG91_WIDGET_TOKEN) return jsonError("Mobile verification is being configured. Please try again later.", 503, "MSG91_NOT_CONFIGURED");
+  if (!env.MSG91_AUTH_KEY || !env.MSG91_WIDGET_ID || !env.MSG91_WIDGET_TOKEN ||
+      !/^[a-f0-9]{22,32}$/i.test(env.MSG91_WIDGET_ID) ||
+      env.MSG91_WIDGET_ID === env.MSG91_AUTH_KEY || env.MSG91_WIDGET_TOKEN === env.MSG91_AUTH_KEY) {
+    const response = jsonError("Mobile verification is being configured. Please try again later.", 503, "MSG91_NOT_CONFIGURED");
+    response.headers.set("Cache-Control", "no-store");
+    return response;
+  }
   const response = jsonOk({ widgetId: env.MSG91_WIDGET_ID, tokenAuth: env.MSG91_WIDGET_TOKEN });
   response.headers.set("Cache-Control", "no-store");
   return response;
