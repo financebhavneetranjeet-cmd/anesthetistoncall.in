@@ -23,8 +23,8 @@ export function LoginForm({ signedInName }: { signedInName: string | null }) {
     setBusy(true); setError(null);
     try {
       const result = await verifyMobile(mobile, "login");
-      if (result.redirectTo !== "/cases") throw new Error("Unable to sign in. Please retry.");
-      window.location.assign("/cases");
+      if (result.redirectTo !== "/cases" && result.redirectTo !== "/admin") throw new Error("Unable to sign in. Please retry.");
+      window.location.assign(result.redirectTo);
     } catch (error) { setError(error instanceof Error ? error.message : "Unable to sign in."); setBusy(false); }
   }
 
@@ -33,6 +33,6 @@ export function LoginForm({ signedInName }: { signedInName: string | null }) {
     <div className="p-6 sm:p-10 lg:p-12"><Link href="/" className="mb-8 inline-flex items-center gap-2 text-sm font-semibold text-slate-600 hover:text-slate-950"><ArrowLeft className="size-4" /> Back to cases</Link><p className="text-sm font-bold uppercase tracking-[.14em] text-blue-700">Secure access</p><h2 className="mt-2 text-3xl font-semibold tracking-tight">Login to your account</h2><p className="mt-2 text-slate-600">{signedInName ? `Signed in with ChatGPT as ${signedInName}.` : "Verify your registered mobile to access your account."}</p>
       <div className="mt-8 space-y-6">
         <div className="space-y-2"><Label htmlFor="mobile">Mobile number</Label><div className="flex"><span className="grid h-11 place-items-center rounded-l-xl border border-r-0 border-slate-300 bg-slate-50 px-3 text-sm font-semibold">+91</span><Input id="mobile" inputMode="numeric" maxLength={10} value={mobile} disabled={busy} onChange={(event) => setMobile(event.target.value.replace(/\D/g, ""))} className="h-11 rounded-l-none" placeholder="98765 43210" /></div></div>
-        {error && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm font-medium text-red-700">{error}</p>}<Button className="h-12 w-full rounded-xl bg-blue-700 text-base hover:bg-blue-800" disabled={busy} onClick={requestOtp}>{busy ? "Complete mobile verification…" : "Verify mobile & sign in"}</Button><p className="text-center text-sm leading-5 text-slate-500">Your account permissions are checked securely after verification.</p><p className="text-center text-sm"><Link href="/admin" className="font-semibold text-blue-700">Administrator sign in with ChatGPT</Link></p></div>
+        {error && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm font-medium text-red-700">{error}</p>}<Button className="h-12 w-full rounded-xl bg-blue-700 text-base hover:bg-blue-800" disabled={busy} onClick={requestOtp}>{busy ? "Complete mobile verification…" : "Verify mobile & sign in"}</Button><p className="text-center text-sm leading-5 text-slate-500">Hospital · Anaesthetist · Surgeon · Admin. Your role is assigned securely to your registered number.</p><p className="text-center text-sm"><a href="/signin-with-chatgpt?return_to=%2Fadmin" target="_top" className="font-semibold text-blue-700">Administrator recovery with ChatGPT</a></p></div>
     </div></section></main>;
 }

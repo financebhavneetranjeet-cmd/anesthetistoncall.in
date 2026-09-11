@@ -1,9 +1,18 @@
 import { env } from "cloudflare:workers";
 import { getChatGPTUser } from "@/app/chatgpt-auth";
+import { getSessionUser } from "./session";
+import { isAdminMobile } from "./login";
+
+export async function getAdminIdentity(): Promise<{ name: string; actor: string } | null> {
+  const session = await getSessionUser();
+  if (session?.role === "admin" && session.status === "verified" && isAdminMobile(session.mobile)) {
+    return { name: session.fullName, actor: `mobile:${session.mobile}` };
+  }
+  const user = await getChatGPTUser();
+  const allowed = (env.ADMIN_EMAILS ?? "").split(",").map(email => email.trim().toLowerCase()).filter(Boolean);
+  return user && allowed.includes(user.email.toLowerCase()) ? { name: user.displayName, actor: user.email } : null;
+}
 
 export async function isAdmin(): Promise<boolean> {
-  const user = await getChatGPTUser();
-  if (!user || !env.ADMIN_EMAILS) return false;
-  const allowed = env.ADMIN_EMAILS.split(",").map((email) => email.trim().toLowerCase()).filter(Boolean);
-  return allowed.includes(user.email.toLowerCase());
+  return Boolean(await getAdminIdentity());
 }
