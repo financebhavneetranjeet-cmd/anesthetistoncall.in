@@ -135,3 +135,48 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+
+html {
+  overflow-x: hidden;
+  -webkit-text-size-adjust: 100%;
+}
+
+button,
+input,
+select,
+textarea,
+a {
+  touch-action: manipulation;
+}
+
+img,
+svg,
+iframe {
+  max-width: 100%;
+}
+
+p,
+dd,
+li {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 639px) {
+  input,
+  select,
+  textarea {
+    min-width: 0;
+    max-width: 100%;
+    font-size: 16px;
+  }
+
+  button,
+  [role="button"] {
+    min-height: 44px;
+  }
+
+  [role="dialog"] {
+    max-height: calc(100dvh - 1rem);
+    max-width: calc(100vw - 1rem);
+  }
+}
