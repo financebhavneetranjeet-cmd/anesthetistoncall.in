@@ -14,7 +14,7 @@ export const users = sqliteTable("users", {
 export const hospitals = sqliteTable("hospitals", {
   id: text("id").primaryKey(), ownerUserId: text("owner_user_id").notNull().references(() => users.id), name: text("name").notNull(),
   address: text("address").notNull(), city: text("city").notNull().default("Amritsar"), googlePlaceId: text("google_place_id"),
-  latitude: text("latitude"), longitude: text("longitude"), approvalStatus: text("approval_status", { enum: ["pending", "approved", "rejected"] }).notNull().default("pending"),
+  latitude: text("latitude"), longitude: text("longitude"), googleMapsUrl: text("google_maps_url"), approvalStatus: text("approval_status", { enum: ["pending", "approved", "rejected"] }).notNull().default("pending"),
   createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
 }, (table) => [index("hospitals_owner_idx").on(table.ownerUserId)]);
 

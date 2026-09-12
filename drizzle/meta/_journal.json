@@ -50,6 +50,13 @@
       "when": 1789214981100,
       "tag": "0006_panoramic_the_enforcers",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1789235642421,
+      "tag": "0007_numerous_stone_men",
+      "breakpoints": true
     }
   ]
 }
