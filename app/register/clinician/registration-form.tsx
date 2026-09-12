@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowLeft, CheckCircle2, Clock3, FileCheck2, Loader2, Stethoscope } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { OtpVerification } from "@/components/auth/otp-verification";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { clearRegistrationHandoff, readRegistrationHandoff } from "@/lib/auth/registration-handoff";
 
 type Step = "mobile" | "details" | "document" | "pending";
 
@@ -32,12 +33,25 @@ export function ClinicianRegistrationForm() {
   const [qualification, setQualification] = useState("");
   const [file, setFile] = useState<File | null>(null);
 
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      const handoff = readRegistrationHandoff();
+      if (!handoff || (handoff.role !== "anesthetist" && handoff.role !== "surgeon")) return;
+      setChallengeId(handoff.challengeId);
+      setMobile(handoff.mobile);
+      setRole(handoff.role);
+      setStep("details");
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, []);
+
   async function submitRegistration() {
     if (!challengeId) return setError("Verify your mobile number first.");
     if (fullName.trim().length < 2 || registrationNumber.trim().length < 3 || qualification.trim().length < 2) return setError("Complete your contact and medical-registration details.");
     setBusy(true); setError(null);
     try {
       await api("/api/clinicians/register", { method: "POST", body: JSON.stringify({ challengeId, fullName, mobile, email, role, stateCouncil, registrationNumber, qualification, city: "Amritsar" }) });
+      clearRegistrationHandoff();
       setStep("document");
     } catch (cause) {
       setError((cause as Error).message);

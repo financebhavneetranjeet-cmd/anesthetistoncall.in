@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, ShieldCheck, Smartphone } from "lucide-react";
 import { OtpVerification } from "@/components/auth/otp-verification";
+import { saveRegistrationHandoff } from "@/lib/auth/registration-handoff";
 
 export function LoginForm({ signedInName }: { signedInName: string | null }) {
   const [mobile, setMobile] = useState("");
@@ -18,6 +19,11 @@ export function LoginForm({ signedInName }: { signedInName: string | null }) {
           purpose="login"
           sendLabel="Send OTP"
           onVerified={(result) => {
+            if (result.registrationRequired && result.challengeId && result.mobile) {
+              saveRegistrationHandoff({ challengeId: result.challengeId, mobile: result.mobile });
+              window.location.assign("/register/choose-role");
+              return;
+            }
             if (!result.redirectTo) throw new Error("Unable to sign in. Please retry.");
             window.location.assign(result.redirectTo);
           }}

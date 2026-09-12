@@ -26,7 +26,8 @@ export type VerifiedMobileResult = {
   ok: true;
   challengeId?: string;
   mobile?: string;
-  redirectTo?: "/admin" | "/cases" | "/account/pending";
+  redirectTo?: "/admin" | "/cases" | "/account/pending" | "/register/choose-role";
+  registrationRequired?: boolean;
 };
 
 let scriptReady: Promise<void> | undefined;

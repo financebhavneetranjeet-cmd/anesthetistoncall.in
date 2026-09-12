@@ -64,16 +64,17 @@ export async function POST(request: Request) {
     const identifier = result ? verifiedIdentifier(result) ?? verifiedTokenIdentifier(accessToken) : null;
     if (!result || result.type !== "success" || identifier !== `91${mobile}`) return jsonError("The verified mobile does not match. Please verify this number again.", 401, "OTP_NOT_VERIFIED");
     const user = purpose === "login" ? await findLoginUser(mobile) : null;
-    if (purpose === "login" && !loginAllowed(user, mobile)) return jsonError("This account cannot sign in. Register first or contact the administrator.", 403, "LOGIN_UNAVAILABLE");
+    if (purpose === "login" && user && !loginAllowed(user, mobile)) return jsonError("This account cannot sign in. Please contact the administrator.", 403, "LOGIN_UNAVAILABLE");
+    const challengePurpose = purpose === "login" && !user ? "registration" : purpose;
     // A deterministic UUID prevents the same provider token being exchanged twice, including concurrent requests.
     const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(accessToken));
     const hex = [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, "0")).join("");
     const id = `${hex.slice(0,8)}-${hex.slice(8,12)}-4${hex.slice(13,16)}-8${hex.slice(17,20)}-${hex.slice(20,32)}`;
     const expiresAt = new Date(Date.now() + 15 * 60000).toISOString();
-    const inserted = await env.DB.prepare("INSERT OR IGNORE INTO otp_challenges (id, mobile, purpose, status, attempt_count, expires_at, verified_at, consumed_at) VALUES (?, ?, ?, 'verified', 0, ?, CURRENT_TIMESTAMP, ?)").bind(id, mobile, purpose, expiresAt, purpose === "login" ? new Date().toISOString() : null).run();
+    const inserted = await env.DB.prepare("INSERT OR IGNORE INTO otp_challenges (id, mobile, purpose, status, attempt_count, expires_at, verified_at, consumed_at) VALUES (?, ?, ?, 'verified', 0, ?, CURRENT_TIMESTAMP, ?)").bind(id, mobile, challengePurpose, expiresAt, user ? new Date().toISOString() : null).run();
     if (!inserted.meta.changes) return jsonError("This verification has already been used. Please verify again.", 409, "OTP_ALREADY_USED");
     if (user) { await createSession(user.id); return jsonOk({ redirectTo: postLoginDestination(user) }); }
-    return jsonOk({ challengeId: id, mobile });
+    return jsonOk({ challengeId: id, mobile, registrationRequired: purpose === "login", redirectTo: purpose === "login" ? "/register/choose-role" : undefined });
   } catch (error) {
     console.error("MSG91 access-token verification failed", error instanceof Error ? error.name : "unknown_error");
     return jsonError("Mobile verification is temporarily unavailable. Please retry.", 502, "OTP_VERIFY_FAILED");
