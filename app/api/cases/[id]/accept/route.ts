@@ -10,10 +10,9 @@ export async function POST(_: Request, { params }: { params: Promise<{ id: strin
   const { id } = await params;
   const owner = await env.DB.prepare("SELECT h.owner_user_id AS id,u.mobile FROM cases c JOIN hospitals h ON h.id=c.hospital_id JOIN users u ON u.id=h.owner_user_id WHERE c.id=? AND c.status='offered' AND c.assigned_clinician_user_id=?").bind(id, user.id).first<{ id: string; mobile: string }>();
   if (!owner) return jsonError("Assignment offer not found.", 404);
-  await env.DB.batch([
-    env.DB.prepare("UPDATE cases SET status='assigned',assigned_at=CURRENT_TIMESTAMP WHERE id=? AND status='offered' AND assigned_clinician_user_id=?").bind(id, user.id),
-    env.DB.prepare("UPDATE case_responses SET status='accepted',updated_at=CURRENT_TIMESTAMP WHERE case_id=? AND clinician_user_id=? AND status='selected'").bind(id, user.id),
-  ]);
+  const accepted = await env.DB.prepare("UPDATE cases SET status='assigned',assigned_at=CURRENT_TIMESTAMP WHERE id=? AND status='offered' AND assigned_clinician_user_id=?").bind(id, user.id).run();
+  if (!accepted.meta.changes) return jsonError("Assignment offer is no longer pending.", 409);
+  await env.DB.prepare("UPDATE case_responses SET status='accepted',updated_at=CURRENT_TIMESTAMP WHERE case_id=? AND clinician_user_id=? AND status='selected'").bind(id, user.id).run();
   await notifyUser({ userId: owner.id, caseId: id, kind: "assignment_accepted", title: "Anaesthetist accepted assignment", body: `${user.fullName} accepted the case assignment.`, dedupeKey: `assignment_accepted:${id}:${user.id}`, mobile: owner.mobile });
   return jsonOk({ case: { id, status: "assigned" } });
 }
