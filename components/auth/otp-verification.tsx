@@ -115,8 +115,8 @@ export function OtpVerification({
       setError("This OTP has expired. Tap Resend OTP for a new code.");
       return;
     }
-    if (!/^\d{6}$/.test(otp)) {
-      setError("Enter the complete 6-digit OTP.");
+    if (!/^\d{4}$/.test(otp)) {
+      setError("Enter the complete 4-digit OTP.");
       return;
     }
     void run("verify", async () => {
@@ -178,7 +178,7 @@ export function OtpVerification({
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="flex items-center gap-2 font-semibold text-slate-950"><CheckCircle2 className="size-5 text-emerald-600" /> OTP sent</p>
-          <p className="mt-1 text-sm text-slate-600">Enter the 6-digit code sent to +91 {mobile}.</p>
+          <p className="mt-1 text-sm text-slate-600">Enter the 4-digit code sent to +91 {mobile}.</p>
         </div>
         <button type="button" disabled={Boolean(busy)} onClick={changeNumber} className="min-h-11 shrink-0 text-sm font-semibold text-blue-700">Change</button>
       </div>
@@ -189,17 +189,17 @@ export function OtpVerification({
           id={`${fieldId}-otp`}
           autoComplete="one-time-code"
           inputMode="numeric"
-          maxLength={6}
+          maxLength={4}
           pattern="[0-9]*"
           value={otp}
           disabled={Boolean(busy)}
-          onChange={(value) => setOtp(value.replace(/\D/g, "").slice(0, 6))}
+          onChange={(value) => setOtp(value.replace(/\D/g, "").slice(0, 4))}
           onComplete={() => undefined}
           aria-invalid={Boolean(error)}
           containerClassName="mt-2 w-full justify-center gap-0"
         >
           <InputOTPGroup>
-            {[0, 1, 2, 3, 4, 5].map((index) => <InputOTPSlot key={index} index={index} className="h-12 w-9 bg-white text-lg sm:w-12" />)}
+            {[0, 1, 2, 3].map((index) => <InputOTPSlot key={index} index={index} className="h-12 w-12 bg-white text-lg" />)}
           </InputOTPGroup>
         </InputOTP>
         <p className={`mt-2 text-center text-sm font-medium ${expired ? "text-red-700" : "text-slate-600"}`}>
@@ -210,7 +210,7 @@ export function OtpVerification({
       <Button
         type="button"
         aria-busy={busy === "verify"}
-        disabled={Boolean(busy) || otp.length !== 6 || expired}
+        disabled={Boolean(busy) || otp.length !== 4 || expired}
         onClick={verifyOtp}
         className="h-12 w-full rounded-xl bg-emerald-600 text-base hover:bg-emerald-700"
       >

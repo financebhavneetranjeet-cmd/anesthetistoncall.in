@@ -218,7 +218,7 @@ function providerText(error: unknown): string {
 export function friendlyOtpError(error: unknown, phase: "send" | "verify" | "resend") {
   const detail = providerText(error);
   if (detail.includes("invalid_mobile") || detail.includes("invalid mobile")) return "Enter a valid 10-digit Indian mobile number.";
-  if (detail.includes("invalid_otp_format")) return "Enter the complete 6-digit OTP.";
+  if (detail.includes("invalid_otp_format")) return "Enter the complete 4-digit OTP.";
   if (detail.includes("expired")) return "This OTP has expired. Tap Resend OTP for a new code.";
   if (detail.includes("incorrect") || detail.includes("invalid otp") || detail.includes("not match") || detail.includes("mismatch")) return "Incorrect OTP. Check the code and try again.";
   if (detail.includes("captcha")) return "Complete the security check, then try again.";
