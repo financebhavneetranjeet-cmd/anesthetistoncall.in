@@ -43,7 +43,7 @@ export function OtpVerification({
   beforeSend,
   sendLabel = "Send OTP",
 }: OtpVerificationProps) {
-  const captchaRenderId = `msg91-captcha-${useId().replace(/:/g, "")}`;
+  const fieldId = `otp-${useId().replace(/:/g, "")}`;
   const inFlight = useRef(false);
   const [stage, setStage] = useState<"mobile" | "otp">("mobile");
   const [otp, setOtp] = useState("");
@@ -55,8 +55,8 @@ export function OtpVerification({
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
-    void initialiseOtpWidget(captchaRenderId).catch(() => undefined);
-  }, [captchaRenderId]);
+    void initialiseOtpWidget().catch(() => undefined);
+  }, []);
 
   useEffect(() => {
     if (stage !== "otp") return;
@@ -104,7 +104,7 @@ export function OtpVerification({
       return;
     }
     void run("send", async () => {
-      await initialiseOtpWidget(captchaRenderId);
+      await initialiseOtpWidget();
       await sendMobileOtp(mobile);
       startTimers(`OTP sent to +91 ${mobile}.`);
     });
@@ -147,11 +147,11 @@ export function OtpVerification({
 
   return <div className="space-y-5">
     <div className="space-y-2">
-      <Label htmlFor={`${captchaRenderId}-mobile`}>Mobile number</Label>
+      <Label htmlFor={`${fieldId}-mobile`}>Mobile number</Label>
       <div className="flex">
         <span className="grid h-12 place-items-center rounded-l-xl border border-r-0 border-slate-300 bg-slate-50 px-3 text-sm font-semibold">+91</span>
         <Input
-          id={`${captchaRenderId}-mobile`}
+          id={`${fieldId}-mobile`}
           aria-invalid={Boolean(error && stage === "mobile")}
           autoComplete="tel-national"
           inputMode="numeric"
@@ -164,8 +164,6 @@ export function OtpVerification({
         />
       </div>
     </div>
-
-    <div id={captchaRenderId} className="msg91-captcha min-h-0 max-w-full overflow-hidden" />
 
     {stage === "mobile" ? <Button
       type="button"
@@ -186,9 +184,9 @@ export function OtpVerification({
       </div>
 
       <div>
-        <Label htmlFor={`${captchaRenderId}-otp`}>One-time password</Label>
+        <Label htmlFor={`${fieldId}-otp`}>One-time password</Label>
         <InputOTP
-          id={`${captchaRenderId}-otp`}
+          id={`${fieldId}-otp`}
           autoComplete="one-time-code"
           inputMode="numeric"
           maxLength={6}

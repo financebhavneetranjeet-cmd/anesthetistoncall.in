@@ -6,7 +6,6 @@ type WidgetConfig = {
   widgetId: string;
   tokenAuth: string;
   exposeMethods: true;
-  captchaRenderId: string;
   success: (data: unknown) => void;
   failure: (data: unknown) => void;
 };
@@ -32,8 +31,6 @@ export type VerifiedMobileResult = {
 
 let scriptReady: Promise<void> | undefined;
 let widgetReady: Promise<void> | undefined;
-let widgetCaptchaRenderId: string | undefined;
-let widgetCaptchaElement: HTMLElement | null = null;
 let providerOperationActive = false;
 
 async function loadWidgetScript() {
@@ -97,13 +94,7 @@ async function waitForExposedMethods() {
   });
 }
 
-export async function initialiseOtpWidget(captchaRenderId: string) {
-  const captchaElement = document.getElementById(captchaRenderId);
-  if (widgetCaptchaRenderId && (widgetCaptchaRenderId !== captchaRenderId || widgetCaptchaElement !== captchaElement)) {
-    widgetReady = undefined;
-  }
-  widgetCaptchaRenderId = captchaRenderId;
-  widgetCaptchaElement = captchaElement;
+export async function initialiseOtpWidget() {
   if (!widgetReady) {
     widgetReady = (async () => {
       const configResponse = await fetch("/api/otp/widget", {
@@ -124,15 +115,12 @@ export async function initialiseOtpWidget(captchaRenderId: string) {
         widgetId: config.widgetId,
         tokenAuth: config.tokenAuth,
         exposeMethods: true,
-        captchaRenderId,
         success: () => undefined,
         failure: () => undefined,
       });
       await waitForExposedMethods();
     })().catch((error) => {
       widgetReady = undefined;
-      widgetCaptchaRenderId = undefined;
-      widgetCaptchaElement = null;
       throw error;
     });
   }
