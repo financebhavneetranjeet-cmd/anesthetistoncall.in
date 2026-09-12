@@ -7,6 +7,7 @@ const ALLOWED = new Set(["application/pdf", "image/jpeg", "image/png"]); const M
 export async function POST(request: Request) {
   const user = await getSessionUser();
   if (!user || !["anesthetist", "surgeon"].includes(user.role)) return jsonError("Clinician login required.", 401, "LOGIN_REQUIRED");
+  if (user.status !== "pending" || !user.clinicianId || user.clinicianVerificationStatus !== "pending") return jsonError("Documents can only be submitted while professional verification is pending.", 403, "REGISTRATION_NOT_PENDING");
   if (!env.DB || !env.BUCKET) return jsonError("Document storage is unavailable.", 503, "STORAGE_UNAVAILABLE");
   const form = await request.formData(); const file = form.get("file"); const documentType = String(form.get("documentType") ?? "");
   if (!(file instanceof File)) return jsonError("Select a document.");
