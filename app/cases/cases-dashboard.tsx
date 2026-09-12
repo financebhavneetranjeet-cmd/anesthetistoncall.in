@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/native-link";
 
 type CaseItem = { id:string; procedureName:string; specialty:string|null; location:string|null; anaesthesiaType:string; scheduledAt:string; offeredFeePaise:number; status:string; urgency:string; durationMinutes:number|null; publicNotes:string|null; hospitalName:string; biddingEnabled:number; responseCount:number; currentResponseStatus:string|null; currentProposedFeePaise:number|null; assignedClinicianUserId:string|null };
 type ResponseItem = { id:string; proposedFeePaise:number|null; message:string|null; status:string; clinicianName:string; qualification:string };

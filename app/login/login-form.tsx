@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
+import Link from "@/components/native-link";
 import { ArrowLeft, ShieldCheck, Smartphone } from "lucide-react";
 import { OtpVerification } from "@/components/auth/otp-verification";
 import { saveRegistrationHandoff } from "@/lib/auth/registration-handoff";

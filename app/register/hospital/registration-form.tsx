@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/native-link";
 import { useEffect, useState } from "react";
 import { ArrowLeft, Building2, CheckCircle2, Clock3, Loader2, MapPin, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";

@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/native-link";
 import { useEffect, useState } from "react";
 import { ArrowLeft, Building2, Stethoscope, UserRound } from "lucide-react";
 import { readRegistrationHandoff, saveRegistrationHandoff, type RegistrationHandoff } from "@/lib/auth/registration-handoff";

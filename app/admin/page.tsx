@@ -1,5 +1,5 @@
 import { env } from "cloudflare:workers";
-import Link from "next/link";
+import Link from "@/components/native-link";
 import { redirect } from "next/navigation";
 import { getAdminIdentity } from "@/lib/server/admin";
 import { AdminHospitalList, type PendingHospital } from "./pending-hospitals";

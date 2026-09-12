@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/native-link";
 import { useState } from "react";
 import { CheckCircle2, FileCheck2, Loader2, ShieldCheck, Stethoscope } from "lucide-react";
 import { Button } from "@/components/ui/button";

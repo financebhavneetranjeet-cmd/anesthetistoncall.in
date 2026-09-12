@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/native-link";
 import { redirect } from "next/navigation";
 import { getSessionUser, isApprovedHospital, isVerifiedAnaesthetist } from "@/lib/server/session";
 import { CasesDashboard } from "./cases-dashboard";

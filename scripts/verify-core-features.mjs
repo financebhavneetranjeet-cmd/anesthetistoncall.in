@@ -1,4 +1,5 @@
-import { access, readFile } from "node:fs/promises";
+import { access, readFile, readdir } from "node:fs/promises";
+import { join } from "node:path";
 
 const requiredFiles = [
   "app/cases/new/page.tsx",
@@ -37,6 +38,17 @@ const contentChecks = [
 
 const failures = [];
 
+async function collectTsx(directory) {
+  const entries = await readdir(directory, { withFileTypes: true });
+  const files = [];
+  for (const entry of entries) {
+    const path = join(directory, entry.name);
+    if (entry.isDirectory()) files.push(...await collectTsx(path));
+    else if (entry.name.endsWith(".tsx")) files.push(path);
+  }
+  return files;
+}
+
 for (const file of requiredFiles) {
   try {
     await access(file);
@@ -57,6 +69,18 @@ for (const [file, markers] of contentChecks) {
   for (const marker of markers) {
     if (!source.includes(marker)) failures.push(`Missing core feature marker in ${file}: ${marker}`);
   }
+}
+
+for (const file of [...await collectTsx("app"), ...await collectTsx("components")]) {
+  const source = await readFile(file, "utf8");
+  if (/from\s*["']next\/link["']/.test(source)) {
+    failures.push(`Unstable framework Link navigation remains in ${file}`);
+  }
+}
+
+const homeSource = await readFile("components/home/home-page.tsx", "utf8");
+for (const route of ["/login", "/register/hospital", "/register/clinician", "/cases", "/availability", "/members"]) {
+  if (!homeSource.includes(`href=\"${route}\"`)) failures.push(`Missing home navigation route: ${route}`);
 }
 
 if (failures.length) {

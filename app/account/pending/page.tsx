@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/native-link";
 import { redirect } from "next/navigation";
 import { Clock3, ShieldAlert, ShieldCheck } from "lucide-react";
 import { getSessionUser, isVerifiedPlatformUser } from "@/lib/server/session";
