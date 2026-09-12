@@ -19,11 +19,11 @@ const requiredFiles = [
 ];
 
 const contentChecks = [
-  ["app/cases/new/new-case-form.tsx", ["Post a case", "Urgency", "Submit for approval"]],
-  ["app/cases/cases-dashboard.tsx", ["Submit / update bid", "/assign", "Accept assignment"]],
-  ["app/api/cases/[id]/bids/route.ts", ["proposedFeeRupees", "status = 'available'"]],
+  ["app/cases/new/new-case-form.tsx", ["Procedure or surgery", "Specialty", "Post open case", "Allow optional fee bids"]],
+  ["app/cases/cases-dashboard.tsx", ["I’m Available", "Submit fee bid", "/assign", "Accept assignment"]],
+  ["app/api/cases/[id]/bids/route.ts", ["proposedFeeRupees", "bidding_enabled", "status = 'available'"]],
   ["app/api/cases/[id]/assign/route.ts", ["status = 'offered'", "assigned_clinician_user_id"]],
-  ["app/api/cases/[id]/accept/route.ts", ["status='assigned'", "isVerifiedClinician"]],
+  ["app/api/cases/[id]/accept/route.ts", ["status='assigned'", "isVerifiedAnaesthetist"]],
   ["app/availability/availability-panel.tsx", ["Available now", "Available until", "Publish availability"]],
   ["app/api/availability/route.ts", ["availableUntil", "VERIFICATION_REQUIRED"]],
   ["app/members/members-directory.tsx", ["Registered members", "availableUntil"]],
@@ -32,7 +32,7 @@ const contentChecks = [
   ["app/admin/clinicians/clinician-approvals.tsx", ["Clinician approvals", "PMC"]],
   ["app/admin/cases/admin-case-list.tsx", ["Case approvals", "/approve"]],
   ["lib/server/session.ts", ["isApprovedHospital", "isVerifiedClinician", "isVerifiedPlatformUser"]],
-  ["db/schema.ts", ["pending_approval", "available_until", "case_responses"]],
+  ["db/schema.ts", ["bidding_enabled", "available_until", "case_responses"]],
 ];
 
 const failures = [];

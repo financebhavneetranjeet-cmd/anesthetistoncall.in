@@ -43,6 +43,13 @@
       "when": 1788988866805,
       "tag": "0005_previous_starhawk",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1789214981100,
+      "tag": "0006_panoramic_the_enforcers",
+      "breakpoints": true
     }
   ]
 }

@@ -20,10 +20,11 @@ export const hospitals = sqliteTable("hospitals", {
 
 export const cases = sqliteTable("cases", {
   id: text("id").primaryKey(), hospitalId: text("hospital_id").notNull().references(() => hospitals.id), procedureName: text("procedure_name").notNull(),
+  specialty: text("specialty"), location: text("location"),
   anaesthesiaType: text("anaesthesia_type").notNull(), scheduledAt: text("scheduled_at").notNull(), offeredFeePaise: integer("offered_fee_paise").notNull(),
   status: text("status", { enum: ["pending_approval", "open", "offered", "assigned", "cancelled", "completed"] }).notNull().default("pending_approval"),
   urgency: text("urgency", { enum: ["routine", "urgent", "emergency"] }).notNull().default("routine"),
-  durationMinutes: integer("duration_minutes"), publicNotes: text("public_notes"),
+  durationMinutes: integer("duration_minutes"), publicNotes: text("public_notes"), biddingEnabled: integer("bidding_enabled", { mode: "boolean" }).notNull().default(false),
   assignedClinicianUserId: text("assigned_clinician_user_id").references(() => users.id),
   approvedAt: text("approved_at"), assignedAt: text("assigned_at"), closedAt: text("closed_at"),
   createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
@@ -38,7 +39,7 @@ export const caseResponses = sqliteTable("case_responses", {
 
 export const casePrivateDetails = sqliteTable("case_private_details", {
   id: text("id").primaryKey(), caseId: text("case_id").notNull().references(() => cases.id), patientInitials: text("patient_initials"),
-  patientAge: integer("patient_age"), contactPhone: text("contact_phone"), locationInstructions: text("location_instructions"), clinicalNotes: text("clinical_notes"),
+  patientAge: integer("patient_age"), patientSex: text("patient_sex", { enum: ["female", "male", "other"] }), contactPhone: text("contact_phone"), locationInstructions: text("location_instructions"), clinicalNotes: text("clinical_notes"),
   createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
 }, (table) => [uniqueIndex("case_private_details_case_unique").on(table.caseId)]);
 

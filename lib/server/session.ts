@@ -31,6 +31,10 @@ export function isVerifiedClinician(user: SessionUser | null): user is SessionUs
   return Boolean(user && (user.role === "anesthetist" || user.role === "surgeon") && user.status === "verified" && user.clinicianId && user.clinicianVerificationStatus === "verified");
 }
 
+export function isVerifiedAnaesthetist(user: SessionUser | null): user is SessionUser {
+  return Boolean(user && user.role === "anesthetist" && user.status === "verified" && user.clinicianId && user.clinicianVerificationStatus === "verified");
+}
+
 export function isVerifiedPlatformUser(user: SessionUser | null): user is SessionUser {
   return Boolean(user && (user.role === "admin" ? user.status === "verified" : isApprovedHospital(user) || isVerifiedClinician(user)));
 }
