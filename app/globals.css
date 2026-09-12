@@ -180,3 +180,14 @@ li {
     max-width: calc(100vw - 1rem);
   }
 }
+
+@media (max-width: 400px) {
+  .msg91-captcha > div {
+    transform: scale(0.78);
+    transform-origin: left top;
+  }
+
+  .msg91-captcha:has(> div) {
+    height: 62px;
+  }
+}

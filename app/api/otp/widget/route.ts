@@ -7,10 +7,32 @@ import { findLoginUser, loginAllowed, postLoginDestination } from "@/lib/server/
 
 const schema = z.object({ mobile: mobileSchema, purpose: z.enum(["login", "registration"]), accessToken: z.string().min(20).max(12000).refine(value => value.split(".").length === 3) });
 
+function canonicalIndianIdentifier(value: unknown): string | null {
+  if (typeof value !== "string" && typeof value !== "number") return null;
+  const digits = String(value).replace(/\D/g, "");
+  if (/^[6-9]\d{9}$/.test(digits)) return `91${digits}`;
+  return /^91[6-9]\d{9}$/.test(digits) ? digits : null;
+}
+
 function verifiedIdentifier(result: Record<string, unknown>): string | null {
   const nested = result.data && typeof result.data === "object" ? result.data as Record<string, unknown> : null;
-  const identifier = result.identifier ?? result.mobile ?? result.phone ?? nested?.identifier ?? nested?.mobile ?? nested?.phone ?? result.message;
-  return typeof identifier === "string" && /^\+?91[6-9]\d{9}$/.test(identifier) ? identifier.replace(/^\+/, "") : null;
+  const candidates = [result.identifier, result.mobile, result.phone, result.sub, result.message, nested?.identifier, nested?.mobile, nested?.phone, nested?.message];
+  for (const candidate of candidates) {
+    const identifier = canonicalIndianIdentifier(candidate);
+    if (identifier) return identifier;
+  }
+  return null;
+}
+
+function verifiedTokenIdentifier(accessToken: string): string | null {
+  try {
+    const encoded = accessToken.split(".")[1];
+    if (!encoded) return null;
+    const normalized = encoded.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(encoded.length / 4) * 4, "=");
+    return verifiedIdentifier(JSON.parse(atob(normalized)) as Record<string, unknown>);
+  } catch {
+    return null;
+  }
 }
 
 export async function GET() {
@@ -31,7 +53,7 @@ export async function POST(request: Request) {
   if (!parsed.success) return jsonError("Invalid mobile verification request.");
   const { mobile, purpose, accessToken } = parsed.data;
   try {
-    // Only trust the provider's server response, never browser claims or decoded JWT content.
+    // The Auth Key stays server-side. Token claims are inspected only after MSG91 validates the token.
     const response = await fetch("https://control.msg91.com/api/v5/widget/verifyAccessToken", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ authkey: env.MSG91_AUTH_KEY, "access-token": accessToken }), signal: AbortSignal.timeout(15000) });
     const result = await response.json().catch(() => null) as Record<string, unknown> | null;
     if (!response.ok) {
@@ -39,7 +61,8 @@ export async function POST(request: Request) {
       if (response.status === 429) return jsonError("Too many verification attempts. Please wait and retry.", 429, "OTP_RATE_LIMITED");
       return jsonError("OTP verification was not accepted. Please verify again.", 401, "OTP_NOT_VERIFIED");
     }
-    if (!result || result.type !== "success" || verifiedIdentifier(result) !== `91${mobile}`) return jsonError("The verified mobile does not match. Please verify this number again.", 401, "OTP_NOT_VERIFIED");
+    const identifier = result ? verifiedIdentifier(result) ?? verifiedTokenIdentifier(accessToken) : null;
+    if (!result || result.type !== "success" || identifier !== `91${mobile}`) return jsonError("The verified mobile does not match. Please verify this number again.", 401, "OTP_NOT_VERIFIED");
     const user = purpose === "login" ? await findLoginUser(mobile) : null;
     if (purpose === "login" && !loginAllowed(user, mobile)) return jsonError("This account cannot sign in. Register first or contact the administrator.", 403, "LOGIN_UNAVAILABLE");
     // A deterministic UUID prevents the same provider token being exchanged twice, including concurrent requests.
