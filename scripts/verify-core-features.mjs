@@ -12,6 +12,8 @@ const requiredFiles = [
   "app/api/cases/[id]/decline/route.ts",
   "app/api/cases/[id]/close/route.ts",
   "app/api/cases/[id]/private/route.ts",
+  "app/api/cases/[id]/journey/route.ts",
+  "app/cases/[id]/private/journey-panel.tsx",
   "app/availability/page.tsx",
   "app/api/availability/route.ts",
   "app/members/page.tsx",
@@ -29,8 +31,10 @@ const contentChecks = [
   ["app/api/cases/[id]/assign/route.ts", ["status = 'offered'", "assigned_clinician_user_id"]],
   ["app/api/cases/[id]/accept/route.ts", ["status='assigned'", "isVerifiedAnaesthetist"]],
   ["app/api/cases/[id]/decline/route.ts", ["status='open'", "assigned_clinician_user_id=NULL", "isVerifiedAnaesthetist"]],
-  ["app/api/cases/[id]/close/route.ts", ["status = 'completed'", "isApprovedHospital"]],
+  ["app/api/cases/[id]/close/route.ts", ["status='completed'", "isApprovedHospital", "case_journeys"]],
   ["app/api/cases/[id]/private/route.ts", ["acceptedStatus", "clinicianMobile", "hospitalContactMobile"]],
+  ["app/api/cases/[id]/journey/route.ts", ["journey_started", "eta_changed", "anaesthetist_arrived", "TOO_FAR"]],
+  ["app/cases/[id]/private/journey-panel.tsx", ["Start Journey", "Arrived", "Cancel Journey", "Location permission denied"]],
   ["app/availability/availability-panel.tsx", ["Available now", "Available until", "Publish availability"]],
   ["app/api/availability/route.ts", ["availableUntil", "VERIFICATION_REQUIRED"]],
   ["app/members/members-directory.tsx", ["Registered members", "availableUntil"]],
@@ -39,7 +43,7 @@ const contentChecks = [
   ["app/admin/clinicians/clinician-approvals.tsx", ["Clinician approvals", "PMC"]],
   ["app/admin/cases/admin-case-list.tsx", ["Case approvals", "/approve"]],
   ["lib/server/session.ts", ["isApprovedHospital", "isVerifiedClinician", "isVerifiedPlatformUser"]],
-  ["db/schema.ts", ["bidding_enabled", "available_until", "case_responses"]],
+  ["db/schema.ts", ["bidding_enabled", "available_until", "case_responses", "case_journeys", "journey_locations"]],
 ];
 
 const failures = [];

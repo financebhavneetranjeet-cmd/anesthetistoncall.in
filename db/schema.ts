@@ -43,6 +43,18 @@ export const casePrivateDetails = sqliteTable("case_private_details", {
   createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
 }, (table) => [uniqueIndex("case_private_details_case_unique").on(table.caseId)]);
 
+export const caseJourneys = sqliteTable("case_journeys", {
+  id: text("id").primaryKey(), caseId: text("case_id").notNull().references(() => cases.id), clinicianUserId: text("clinician_user_id").notNull().references(() => users.id),
+  status: text("status", { enum: ["active", "arrived", "cancelled"] }).notNull().default("active"), consentedAt: text("consented_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+  startedAt: text("started_at").notNull().default(sql`CURRENT_TIMESTAMP`), arrivedAt: text("arrived_at"), cancelledAt: text("cancelled_at"),
+  latestLatitude: text("latest_latitude"), latestLongitude: text("latest_longitude"), latestAccuracyMetres: integer("latest_accuracy_metres"), latestUpdatedAt: text("latest_updated_at"),
+  distanceMetres: integer("distance_metres"), durationSeconds: integer("duration_seconds"), staticDurationSeconds: integer("static_duration_seconds"), routePolyline: text("route_polyline"), trafficMessage: text("traffic_message"),
+}, (table) => [uniqueIndex("case_journey_case_unique").on(table.caseId), index("case_journey_status_idx").on(table.status, table.latestUpdatedAt)]);
+
+export const journeyLocations = sqliteTable("journey_locations", {
+  id: text("id").primaryKey(), journeyId: text("journey_id").notNull().references(() => caseJourneys.id), latitude: text("latitude").notNull(), longitude: text("longitude").notNull(), accuracyMetres: integer("accuracy_metres"), recordedAt: text("recorded_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+}, (table) => [index("journey_locations_journey_idx").on(table.journeyId, table.recordedAt)]);
+
 export const notifications = sqliteTable("notifications", {
   id: text("id").primaryKey(), userId: text("user_id").references(() => users.id), audienceRole: text("audience_role", { enum: USER_ROLES }),
   caseId: text("case_id").references(() => cases.id), kind: text("kind").notNull(), title: text("title").notNull(), body: text("body").notNull(),
