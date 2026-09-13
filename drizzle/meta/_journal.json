@@ -71,6 +71,13 @@
       "when": 1789320028897,
       "tag": "0009_equal_jack_power",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1789321882359,
+      "tag": "0010_empty_black_knight",
+      "breakpoints": true
     }
   ]
 }

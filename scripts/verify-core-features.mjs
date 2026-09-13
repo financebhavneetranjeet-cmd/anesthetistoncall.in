@@ -13,6 +13,9 @@ const requiredFiles = [
   "app/api/cases/[id]/close/route.ts",
   "app/api/cases/[id]/private/route.ts",
   "app/api/cases/[id]/journey/route.ts",
+  "app/api/cases/[id]/payments/route.ts",
+  "app/api/payments/route.ts",
+  "app/payments/page.tsx",
   "app/cases/[id]/private/journey-panel.tsx",
   "app/availability/page.tsx",
   "app/api/availability/route.ts",
@@ -38,6 +41,8 @@ const contentChecks = [
   ["app/cases/[id]/private/case-progress-panel.tsx", ["Posted fee", "Final agreed fee", "Ready for OT", "Case Started", "Case Completed", "Submit rating"]],
   ["app/api/cases/[id]/progress/route.ts", ["actual_duration_minutes", "INVALID_TRANSITION", "case_completed"]],
   ["app/api/cases/[id]/rating/route.ts", ["ALREADY_RATED", "Rating is available only after case completion"]],
+  ["app/api/cases/[id]/payments/route.ts", ["payment_marked", "payment_settled", "partially_paid", "payment_disputed", "idempotencyKey"]],
+  ["app/payments/payments-dashboard.tsx", ["Total pending", "Mark Payment Made", "Payment Received", "Raise Dispute"]],
   ["app/availability/availability-panel.tsx", ["Available now", "Available until", "Publish availability"]],
   ["app/api/availability/route.ts", ["availableUntil", "VERIFICATION_REQUIRED"]],
   ["app/members/members-directory.tsx", ["Registered members", "availableUntil"]],
@@ -46,7 +51,7 @@ const contentChecks = [
   ["app/admin/clinicians/clinician-approvals.tsx", ["Clinician approvals", "PMC"]],
   ["app/admin/cases/admin-case-list.tsx", ["Case approvals", "/approve"]],
   ["lib/server/session.ts", ["isApprovedHospital", "isVerifiedClinician", "isVerifiedPlatformUser"]],
-  ["db/schema.ts", ["bidding_enabled", "available_until", "case_responses", "case_journeys", "journey_locations", "case_audit_events", "case_ratings", "final_agreed_fee_paise"]],
+  ["db/schema.ts", ["bidding_enabled", "available_until", "case_responses", "case_journeys", "journey_locations", "case_audit_events", "case_ratings", "final_agreed_fee_paise", "case_payments", "payment_entries", "payment_audit_events"]],
 ];
 
 const failures = [];

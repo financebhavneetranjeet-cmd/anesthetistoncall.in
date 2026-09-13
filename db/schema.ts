@@ -41,6 +41,16 @@ export const caseRatings = sqliteTable("case_ratings", {
   id:text("id").primaryKey(),caseId:text("case_id").notNull().references(()=>cases.id),raterUserId:text("rater_user_id").notNull().references(()=>users.id),ratedUserId:text("rated_user_id").notNull().references(()=>users.id),rating:integer("rating").notNull(),feedback:text("feedback"),createdAt:text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
 },(table)=>[uniqueIndex("case_rating_unique").on(table.caseId,table.raterUserId),index("case_rating_target_idx").on(table.ratedUserId,table.createdAt)]);
 
+export const casePayments=sqliteTable("case_payments",{
+ id:text("id").primaryKey(),caseId:text("case_id").notNull().references(()=>cases.id),payerUserId:text("payer_user_id").notNull().references(()=>users.id),payeeUserId:text("payee_user_id").notNull().references(()=>users.id),totalAmountPaise:integer("total_amount_paise").notNull(),confirmedAmountPaise:integer("confirmed_amount_paise").notNull().default(0),status:text("status",{enum:["due","payment_marked","partially_paid","settled","disputed"]}).notNull().default("due"),dueAt:text("due_at").notNull().default(sql`CURRENT_TIMESTAMP`),settledAt:text("settled_at"),createdAt:text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+},table=>[uniqueIndex("case_payment_case_unique").on(table.caseId),index("case_payment_payee_idx").on(table.payeeUserId,table.status),index("case_payment_payer_idx").on(table.payerUserId,table.status)]);
+export const paymentEntries=sqliteTable("payment_entries",{
+ id:text("id").primaryKey(),paymentId:text("payment_id").notNull().references(()=>casePayments.id),idempotencyKey:text("idempotency_key").notNull(),amountPaise:integer("amount_paise").notNull(),method:text("method",{enum:["upi","bank_transfer","cash","other"]}).notNull(),reference:text("reference"),paidAt:text("paid_at").notNull(),status:text("status",{enum:["marked","received","disputed"]}).notNull().default("marked"),markedByUserId:text("marked_by_user_id").notNull().references(()=>users.id),confirmedByUserId:text("confirmed_by_user_id").references(()=>users.id),confirmedAt:text("confirmed_at"),disputeReason:text("dispute_reason"),createdAt:text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+},table=>[uniqueIndex("payment_entry_idempotency_unique").on(table.idempotencyKey),index("payment_entries_payment_idx").on(table.paymentId,table.createdAt)]);
+export const paymentAuditEvents=sqliteTable("payment_audit_events",{
+ id:text("id").primaryKey(),paymentId:text("payment_id").notNull().references(()=>casePayments.id),actorUserId:text("actor_user_id").references(()=>users.id),eventType:text("event_type").notNull(),details:text("details"),createdAt:text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+},table=>[index("payment_audit_payment_idx").on(table.paymentId,table.createdAt)]);
+
 export const caseResponses = sqliteTable("case_responses", {
   id: text("id").primaryKey(), caseId: text("case_id").notNull().references(() => cases.id), clinicianUserId: text("clinician_user_id").notNull().references(() => users.id),
   proposedFeePaise: integer("proposed_fee_paise"), status: text("status", { enum: ["available", "selected", "accepted", "declined", "withdrawn"] }).notNull().default("available"), message: text("message"),
