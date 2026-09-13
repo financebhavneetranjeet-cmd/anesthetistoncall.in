@@ -2,10 +2,11 @@ import { env } from "cloudflare:workers";
 import { z } from "zod";
 import { getSessionUser, isApprovedHospital, isVerifiedAnaesthetist } from "@/lib/server/session";
 import { jsonError, jsonOk } from "@/lib/server/http";
+import { auditCase } from "@/lib/server/case-audit";
 
 const caseSchema = z.object({
   procedureName: z.string().trim().min(3).max(160), specialty: z.string().trim().min(2).max(100), location: z.string().trim().min(2).max(200), anaesthesiaType: z.string().trim().max(60).optional(), scheduledAt: z.string().datetime(),
-  offeredFeeRupees: z.number().int().positive().max(1_000_000).optional(), urgency: z.enum(["routine", "urgent", "emergency"]), durationMinutes: z.number().int().min(15).max(1440).optional(), biddingEnabled: z.boolean().default(false),
+  offeredFeeRupees: z.number().int().positive().max(1_000_000), urgency: z.enum(["routine", "urgent", "emergency"]), durationMinutes: z.number().int().min(15).max(1440), biddingEnabled: z.boolean().default(false),
   publicNotes: z.string().trim().max(1000).optional(), patientInitials: z.string().trim().max(12).optional(), patientAge: z.number().int().min(0).max(120).optional(), patientSex: z.enum(["female", "male", "other"]).optional(),
   contactPhone: z.string().trim().max(20).optional(), locationInstructions: z.string().trim().max(300).optional(), clinicalNotes: z.string().trim().max(1000).optional(),
 });
@@ -16,7 +17,7 @@ export async function GET() {
   const clinician = isVerifiedAnaesthetist(user);
   if (!clinician && !isApprovedHospital(user)) return jsonError("Verified member access required.", 403, "VERIFIED_MEMBER_REQUIRED");
   const where = user.role === "hospital" ? "c.hospital_id = ?" : "(c.status = 'open' OR (c.status IN ('offered','assigned','completed') AND c.assigned_clinician_user_id = ?))";
-  const query = `SELECT c.id, c.procedure_name AS procedureName, c.specialty, c.location, c.anaesthesia_type AS anaesthesiaType, c.scheduled_at AS scheduledAt, c.offered_fee_paise AS offeredFeePaise, c.status, c.urgency, c.duration_minutes AS durationMinutes, c.public_notes AS publicNotes, c.bidding_enabled AS biddingEnabled, c.assigned_clinician_user_id AS assignedClinicianUserId, au.full_name AS assignedClinicianName, h.name AS hospitalName, (SELECT COUNT(*) FROM case_responses r WHERE r.case_id = c.id AND r.status = 'available') AS responseCount, (SELECT r.status FROM case_responses r WHERE r.case_id = c.id AND r.clinician_user_id = ? LIMIT 1) AS currentResponseStatus, (SELECT r.proposed_fee_paise FROM case_responses r WHERE r.case_id = c.id AND r.clinician_user_id = ? LIMIT 1) AS currentProposedFeePaise FROM cases c JOIN hospitals h ON h.id = c.hospital_id LEFT JOIN users au ON au.id=c.assigned_clinician_user_id WHERE ${where} ORDER BY c.scheduled_at ASC`;
+  const query = `SELECT c.id,c.procedure_name AS procedureName,c.specialty,c.location,c.anaesthesia_type AS anaesthesiaType,c.scheduled_at AS scheduledAt,c.offered_fee_paise AS offeredFeePaise,c.final_agreed_fee_paise AS finalAgreedFeePaise,c.fee_locked_at AS feeLockedAt,c.ot_status AS otStatus,c.arrived_at AS arrivedAt,c.ot_ready_at AS otReadyAt,c.case_started_at AS caseStartedAt,c.case_completed_at AS caseCompletedAt,c.actual_duration_minutes AS actualDurationMinutes,c.status,c.urgency,c.duration_minutes AS durationMinutes,c.public_notes AS publicNotes,c.bidding_enabled AS biddingEnabled,c.assigned_clinician_user_id AS assignedClinicianUserId,au.full_name AS assignedClinicianName,h.name AS hospitalName,(SELECT COUNT(*) FROM case_responses r WHERE r.case_id=c.id AND r.status='available') AS responseCount,(SELECT r.status FROM case_responses r WHERE r.case_id=c.id AND r.clinician_user_id=? LIMIT 1) AS currentResponseStatus,(SELECT r.proposed_fee_paise FROM case_responses r WHERE r.case_id=c.id AND r.clinician_user_id=? LIMIT 1) AS currentProposedFeePaise FROM cases c JOIN hospitals h ON h.id=c.hospital_id LEFT JOIN users au ON au.id=c.assigned_clinician_user_id WHERE ${where} ORDER BY c.scheduled_at ASC`;
   const result = await env.DB.prepare(query).bind(user.id, user.id, user.role === "hospital" ? user.hospitalId : user.id).all();
   return jsonOk({ cases: result.results });
 }
@@ -31,9 +32,10 @@ export async function POST(request: Request) {
   if (new Date(parsed.data.scheduledAt).getTime() <= Date.now()) return jsonError("Scheduled time must be in the future.");
   const caseId = crypto.randomUUID(); const d = parsed.data;
   await env.DB.batch([
-    env.DB.prepare("INSERT INTO cases (id, hospital_id, procedure_name, specialty, location, anaesthesia_type, scheduled_at, offered_fee_paise, urgency, duration_minutes, public_notes, bidding_enabled, status, approved_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', CURRENT_TIMESTAMP)").bind(caseId, user.hospitalId, d.procedureName, d.specialty, d.location, d.anaesthesiaType || "Not specified", d.scheduledAt, (d.offeredFeeRupees ?? 0) * 100, d.urgency, d.durationMinutes ?? null, d.publicNotes ?? null, d.biddingEnabled ? 1 : 0),
+    env.DB.prepare("INSERT INTO cases (id, hospital_id, procedure_name, specialty, location, anaesthesia_type, scheduled_at, offered_fee_paise, urgency, duration_minutes, public_notes, bidding_enabled, status, approved_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', CURRENT_TIMESTAMP)").bind(caseId, user.hospitalId, d.procedureName, d.specialty, d.location, d.anaesthesiaType || "Not specified", d.scheduledAt, d.offeredFeeRupees * 100, d.urgency, d.durationMinutes, d.publicNotes ?? null, d.biddingEnabled ? 1 : 0),
     env.DB.prepare("INSERT INTO case_private_details (id, case_id, patient_initials, patient_age, patient_sex, contact_phone, location_instructions, clinical_notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").bind(crypto.randomUUID(), caseId, d.patientInitials ?? null, d.patientAge ?? null, d.patientSex ?? null, d.contactPhone ?? null, d.locationInstructions ?? null, d.clinicalNotes ?? null),
     env.DB.prepare("INSERT OR IGNORE INTO notifications (id, user_id, case_id, kind, title, body, dedupe_key) SELECT lower(hex(randomblob(16))), u.id, ?, 'case_open', 'New open case', ?, 'case_open:' || ? || ':' || u.id FROM users u JOIN clinician_profiles cp ON cp.user_id=u.id WHERE u.role='anesthetist' AND u.status='verified' AND cp.verification_status='verified'").bind(caseId, `${d.procedureName} at ${d.location} is open for responses.`, caseId),
   ]);
+  await auditCase(caseId,user.id,"case_posted",{postedFeePaise:d.offeredFeeRupees*100,estimatedDurationMinutes:d.durationMinutes,biddingEnabled:d.biddingEnabled});
   return jsonOk({ case: { id: caseId, status: "open" } }, 201);
 }

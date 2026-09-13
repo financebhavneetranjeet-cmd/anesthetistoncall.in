@@ -2,6 +2,7 @@ import { env } from "cloudflare:workers";
 import { getSessionUser, isVerifiedAnaesthetist } from "@/lib/server/session";
 import { jsonError, jsonOk } from "@/lib/server/http";
 import { notifyUser } from "@/lib/server/notifications";
+import { auditCase } from "@/lib/server/case-audit";
 
 export async function POST(_: Request, { params }: { params: Promise<{ id: string }> }) {
   if (!env.DB) return jsonError("Database unavailable.", 503);
@@ -14,5 +15,6 @@ export async function POST(_: Request, { params }: { params: Promise<{ id: strin
   if (!accepted.meta.changes) return jsonError("Assignment offer is no longer pending.", 409);
   await env.DB.prepare("UPDATE case_responses SET status='accepted',updated_at=CURRENT_TIMESTAMP WHERE case_id=? AND clinician_user_id=? AND status='selected'").bind(id, user.id).run();
   await notifyUser({ userId: owner.id, caseId: id, kind: "assignment_accepted", title: "Anaesthetist accepted assignment", body: `${user.fullName} accepted the case assignment.`, dedupeKey: `assignment_accepted:${id}:${user.id}`, mobile: owner.mobile });
+  await auditCase(id,user.id,"assignment_accepted");
   return jsonOk({ case: { id, status: "assigned" } });
 }

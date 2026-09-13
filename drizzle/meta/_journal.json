@@ -64,6 +64,13 @@
       "when": 1789318639298,
       "tag": "0008_wakeful_overlord",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1789320028897,
+      "tag": "0009_equal_jack_power",
+      "breakpoints": true
     }
   ]
 }

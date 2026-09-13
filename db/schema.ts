@@ -26,9 +26,20 @@ export const cases = sqliteTable("cases", {
   urgency: text("urgency", { enum: ["routine", "urgent", "emergency"] }).notNull().default("routine"),
   durationMinutes: integer("duration_minutes"), publicNotes: text("public_notes"), biddingEnabled: integer("bidding_enabled", { mode: "boolean" }).notNull().default(false),
   assignedClinicianUserId: text("assigned_clinician_user_id").references(() => users.id),
+  finalAgreedFeePaise: integer("final_agreed_fee_paise"), feeLockedAt: text("fee_locked_at"),
+  otStatus: text("ot_status", { enum: ["awaiting_arrival", "arrived", "ready_for_ot", "case_started", "case_completed"] }).notNull().default("awaiting_arrival"),
+  arrivedAt: text("arrived_at"), otReadyAt: text("ot_ready_at"), caseStartedAt: text("case_started_at"), caseCompletedAt: text("case_completed_at"), actualDurationMinutes: integer("actual_duration_minutes"),
   approvedAt: text("approved_at"), assignedAt: text("assigned_at"), closedAt: text("closed_at"),
   createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
 }, (table) => [index("cases_hospital_idx").on(table.hospitalId), index("cases_status_idx").on(table.status)]);
+
+export const caseAuditEvents = sqliteTable("case_audit_events", {
+  id:text("id").primaryKey(),caseId:text("case_id").notNull().references(()=>cases.id),actorUserId:text("actor_user_id").references(()=>users.id),eventType:text("event_type").notNull(),details:text("details"),createdAt:text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+},(table)=>[index("case_audit_case_idx").on(table.caseId,table.createdAt)]);
+
+export const caseRatings = sqliteTable("case_ratings", {
+  id:text("id").primaryKey(),caseId:text("case_id").notNull().references(()=>cases.id),raterUserId:text("rater_user_id").notNull().references(()=>users.id),ratedUserId:text("rated_user_id").notNull().references(()=>users.id),rating:integer("rating").notNull(),feedback:text("feedback"),createdAt:text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+},(table)=>[uniqueIndex("case_rating_unique").on(table.caseId,table.raterUserId),index("case_rating_target_idx").on(table.ratedUserId,table.createdAt)]);
 
 export const caseResponses = sqliteTable("case_responses", {
   id: text("id").primaryKey(), caseId: text("case_id").notNull().references(() => cases.id), clinicianUserId: text("clinician_user_id").notNull().references(() => users.id),

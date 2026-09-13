@@ -3,6 +3,7 @@ import { z } from "zod";
 import { getSessionUser, isApprovedHospital, isVerifiedAnaesthetist } from "@/lib/server/session";
 import { jsonError, jsonOk } from "@/lib/server/http";
 import { notifyUser } from "@/lib/server/notifications";
+import { auditCase } from "@/lib/server/case-audit";
 const bidSchema = z.object({ proposedFeeRupees: z.number().int().positive().max(1_000_000).optional(), message: z.string().trim().max(300).optional() });
 export async function GET(_: Request, { params }: { params: Promise<{id:string}> }) {
   if (!env.DB) return jsonError("Database unavailable.", 503); const user = await getSessionUser(); if (!isApprovedHospital(user)) return jsonError("Approved hospital access required.", 403);
@@ -17,6 +18,7 @@ export async function POST(request: Request, { params }: { params: Promise<{id:s
   if (parsed.data.proposedFeeRupees && !open.biddingEnabled) return jsonError("Fee bidding is not enabled for this case.", 409, "BIDDING_DISABLED");
   await env.DB.prepare("INSERT INTO case_responses (id, case_id, clinician_user_id, proposed_fee_paise, message, status) VALUES (?, ?, ?, ?, ?, 'available') ON CONFLICT(case_id, clinician_user_id) DO UPDATE SET proposed_fee_paise = COALESCE(excluded.proposed_fee_paise, case_responses.proposed_fee_paise), message = excluded.message, status = 'available', updated_at = CURRENT_TIMESTAMP").bind(crypto.randomUUID(), id, user.id, parsed.data.proposedFeeRupees ? parsed.data.proposedFeeRupees * 100 : null, parsed.data.message ?? null).run();
   const owner = await env.DB.prepare("SELECT h.owner_user_id AS id,u.mobile FROM hospitals h JOIN users u ON u.id=h.owner_user_id WHERE h.id = ?").bind(open.hospitalId).first<{id:string;mobile:string}>(); if (owner) await notifyUser({userId:owner.id,caseId:id,kind:"case_response",title:"Anaesthetist available",body:parsed.data.proposedFeeRupees?`${user.fullName} is available and proposed a fee.`:`${user.fullName} is available for this case.`,dedupeKey:`response:${id}:${user.id}:${parsed.data.proposedFeeRupees??"available"}:${parsed.data.message??""}`,mobile:owner.mobile});
+  await auditCase(id,user.id,"bid_submitted",{proposedFeePaise:parsed.data.proposedFeeRupees?parsed.data.proposedFeeRupees*100:null});
   return jsonOk({ response: { caseId: id, status: "available", proposedFeeRupees: parsed.data.proposedFeeRupees ?? null } }, 201);
 }
 

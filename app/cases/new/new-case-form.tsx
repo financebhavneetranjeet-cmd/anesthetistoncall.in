@@ -40,11 +40,11 @@ export function NewCaseForm() {
       <Field name="procedureName" label="Procedure or surgery" required /><Field name="specialty" label="Specialty" placeholder="e.g. Orthopaedics" required />
       <Field name="location" label="Hospital or location" required /><Field name="anaesthesiaType" label="Anaesthesia type (if known)" placeholder="e.g. General, spinal" />
       <Field name="caseDate" label="Date" type="date" required /><Field name="reportingTime" label="Reporting time" type="time" required />
-      <Field name="duration" label="Expected duration (minutes)" type="number" min="15" />
+      <Field name="duration" label="Estimated case duration (minutes)" type="number" min="15" required />
       <label className="grid min-w-0 gap-1 text-sm font-medium">Urgency<select name="urgency" className="h-12 min-w-0 w-full rounded-xl border p-3"><option value="routine">Routine</option><option value="urgent">Urgent</option><option value="emergency">Emergency</option></select></label>
       <Field name="patientAge" label="Patient age (optional)" type="number" min="0" />
       <label className="grid min-w-0 gap-1 text-sm font-medium">Patient sex (optional)<select name="patientSex" className="h-12 min-w-0 w-full rounded-xl border p-3"><option value="">Not provided</option><option value="female">Female</option><option value="male">Male</option><option value="other">Other</option></select></label>
-      <Field name="fee" label="Offered anaesthetist fee (₹, optional)" type="number" min="1" />
+      <Field name="fee" label="Posted anaesthetist fee (₹)" type="number" min="1" required />
       <label className="flex min-h-12 items-center gap-3 rounded-xl border px-3 py-2 text-sm font-medium"><input name="biddingEnabled" type="checkbox" className="size-5 accent-blue-700" /> Allow optional fee bids</label>
       <label className="grid min-w-0 gap-1 text-sm font-medium sm:col-span-2">Additional notes<textarea name="publicNotes" maxLength={1000} className="min-h-28 min-w-0 w-full rounded-xl border p-3" /></label>
     </div>
