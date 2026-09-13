@@ -3,6 +3,7 @@ import { z } from "zod";
 import { mobileSchema } from "@/lib/auth/otp";
 import { jsonError, jsonOk } from "@/lib/server/http";
 import { createSession } from "@/lib/server/session";
+import { getVerifiedHospitalPlace, GooglePlacesError } from "@/lib/server/google-places";
 
 const registrationSchema = z.object({
   challengeId: z.string().uuid(),
@@ -33,7 +34,16 @@ export async function POST(request: Request) {
       parsed.error.issues[0]?.message ??
         "Please check the registration details.",
     );
-  const data = parsed.data;
+  let data = parsed.data;
+  if (!data.googlePlaceId.startsWith("pin-")) {
+    try {
+      const verified = await getVerifiedHospitalPlace(data.googlePlaceId);
+      data = { ...data, hospitalName: verified.name, address: verified.address, city: verified.city, latitude: verified.latitude, longitude: verified.longitude, googleMapsUri: verified.googleMapsUri };
+    } catch (error) {
+      if (error instanceof GooglePlacesError) return jsonError(error.message, error.status, error.code);
+      return jsonError("Unable to verify this hospital with Google Maps.", 502, "MAPS_ERROR");
+    }
+  }
   if (!/amritsar/i.test(data.address) || !/punjab|\bpb\b/i.test(data.address)) {
     return jsonError(
       "Please select a hospital or clinic in Amritsar, Punjab.",

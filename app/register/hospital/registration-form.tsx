@@ -42,10 +42,16 @@ type MapsApi = {
 };
 
 async function api<T>(url: string, options?: RequestInit): Promise<T> {
-  const response = await fetch(url, {
-    ...options,
-    headers: { "Content-Type": "application/json", ...options?.headers },
-  });
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      ...options,
+      headers: { "Content-Type": "application/json", ...options?.headers },
+    });
+  } catch (error) {
+    if ((error as Error).name === "AbortError") throw error;
+    throw new Error("Network error. Check your connection and try again.");
+  }
   const data = (await response.json()) as T & {
     ok: boolean;
     error?: { message: string; code: string };
@@ -68,6 +74,7 @@ export function HospitalRegistrationForm() {
   const [mapsMessage, setMapsMessage] = useState<string | null>(null);
   const [challengeId, setChallengeId] = useState<string | null>(null);
   const [mapsReady, setMapsReady] = useState(false);
+  const [searching, setSearching] = useState(false);
   const mapElement = useRef<HTMLDivElement | null>(null);
   const map = useRef<InstanceType<MapsApi["Map"]> | null>(null);
   const marker = useRef<InstanceType<MapsApi["Marker"]> | null>(null);
@@ -125,7 +132,7 @@ export function HospitalRegistrationForm() {
                   return;
                 }
                 setPlace({
-                  placeId: results[0].place_id ?? `pin-${position.lat}-${position.lng}`,
+                  placeId: `pin-${position.lat}-${position.lng}`,
                   name: hospitalName,
                   address,
                   city: "Amritsar",
@@ -169,10 +176,14 @@ export function HospitalRegistrationForm() {
   }, []);
 
   useEffect(() => {
-    if (!mapsReady || query.trim().length < 2 || place?.name === query) return;
+    if (query.trim().length < 2 || place?.name === query) {
+      setSuggestions([]);
+      return;
+    }
     const controller = new AbortController();
     const timer = window.setTimeout(async () => {
       try {
+        setSearching(true);
         const result = await api<{ suggestions: PlaceSuggestion[] }>(
           `/api/places/autocomplete?q=${encodeURIComponent(query.trim())}`,
           { signal: controller.signal },
@@ -188,13 +199,15 @@ export function HospitalRegistrationForm() {
           setSuggestions([]);
           setMapsMessage((cause as Error).message);
         }
+      } finally {
+        if (!controller.signal.aborted) setSearching(false);
       }
     }, 300);
     return () => {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [mapsReady, query, place?.name]);
+  }, [query, place?.name]);
 
   async function selectPlace(suggestion: PlaceSuggestion) {
     setBusy(true);
@@ -340,14 +353,12 @@ export function HospitalRegistrationForm() {
                         setQuery(e.target.value);
                         setPlace(null);
                       }}
-                      placeholder={
-                        mapsReady
-                          ? "Search hospital or clinic in Amritsar"
-                          : "Loading Google Maps…"
-                      }
+                      placeholder="Search hospital or clinic in Amritsar"
                       autoComplete="off"
-                      disabled={!mapsReady}
+                      aria-label="Search hospital or clinic"
+                      aria-expanded={suggestions.length > 0}
                     />
+                    {searching && <Loader2 className="absolute right-3 top-3.5 size-5 animate-spin text-blue-700" aria-label="Searching" />}
                     {suggestions.length > 0 && (
                       <div className="absolute z-20 mt-2 max-h-72 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-xl">
                         {suggestions.map((item) => (
@@ -375,7 +386,10 @@ export function HospitalRegistrationForm() {
                     <p className="mt-2 text-sm text-amber-700">{mapsMessage}</p>
                   )}
                   <div className="mt-4 overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
-                    <div ref={mapElement} className="h-64 w-full sm:h-80" aria-label="Select hospital location on map" />
+                    <div className="relative">
+                      <div ref={mapElement} className="h-64 w-full sm:h-80" aria-label="Select hospital location on map" />
+                      {!mapsReady && !mapsMessage && <div className="absolute inset-0 grid place-items-center bg-slate-100/90 text-sm font-medium text-slate-600"><span className="flex items-center gap-2"><Loader2 className="size-5 animate-spin" /> Loading live map…</span></div>}
+                    </div>
                     <p className="border-t border-slate-200 bg-white px-4 py-3 text-sm text-slate-600">
                       Search above, or type the hospital name and tap the map to drop the pin. You can drag the pin for an exact location.
                     </p>
