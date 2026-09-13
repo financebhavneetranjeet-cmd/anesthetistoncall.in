@@ -224,7 +224,7 @@ export function HospitalRegistrationForm() {
     setBusy(true);
     setError(null);
     try {
-      await api("/api/hospitals/register", {
+      const result = await api<{ registration: { status: string } }>("/api/hospitals/register", {
         method: "POST",
         body: JSON.stringify({
           challengeId,
@@ -243,7 +243,9 @@ export function HospitalRegistrationForm() {
         }),
       });
       clearRegistrationHandoff();
-      setStep("pending");
+      if (result.registration.status === "approved")
+        window.location.assign("/");
+      else setStep("pending");
     } catch (cause) {
       setError((cause as Error).message);
     } finally {

@@ -53,16 +53,46 @@ export async function POST(request: Request) {
       "MOBILE_NOT_VERIFIED",
     );
   const existing = await env.DB.prepare(
-    "SELECT id FROM users WHERE mobile = ? LIMIT 1",
+    "SELECT id, role, status FROM users WHERE mobile = ? LIMIT 1",
   )
     .bind(data.mobile)
-    .first<{ id: string }>();
-  if (existing)
-    return jsonError(
-      "This mobile number is already registered. Please login.",
-      409,
-      "MOBILE_EXISTS",
-    );
+    .first<{ id: string; role: string; status: string }>();
+  if (existing) {
+    if (existing.role !== "hospital")
+      return jsonError(
+        "This mobile number is already registered with another role. Please login.",
+        409,
+        "MOBILE_EXISTS",
+      );
+    const hospital = await env.DB.prepare(
+      "SELECT id, approval_status AS approvalStatus FROM hospitals WHERE owner_user_id = ? LIMIT 1",
+    )
+      .bind(existing.id)
+      .first<{ id: string; approvalStatus: string }>();
+    if (!hospital)
+      return jsonError(
+        "This hospital account is incomplete. Please contact support.",
+        409,
+        "HOSPITAL_INCOMPLETE",
+      );
+    await env.DB.prepare(
+      "UPDATE otp_challenges SET consumed_at = CURRENT_TIMESTAMP WHERE id = ?",
+    )
+      .bind(challenge.id)
+      .run();
+    await createSession(existing.id);
+    return jsonOk({
+      registration: {
+        id: hospital.id,
+        status: hospital.approvalStatus,
+        message:
+          hospital.approvalStatus === "approved"
+            ? "Hospital account is already approved."
+            : "Registration is already submitted for admin approval.",
+      },
+      existing: true,
+    });
+  }
   const userId = crypto.randomUUID();
   const hospitalId = crypto.randomUUID();
   await env.DB.batch([
