@@ -28,36 +28,7 @@ type Place = PlaceSuggestion & {
   googleMapsUri?: string;
 };
 type Step = "details" | "review" | "pending";
-type Prediction = {
-  place_id: string;
-  structured_formatting?: { main_text?: string; secondary_text?: string };
-  description?: string;
-};
-type PlaceDetails = {
-  place_id?: string;
-  name?: string;
-  formatted_address?: string;
-  geometry?: { location?: { lat(): number; lng(): number } };
-  types?: string[];
-  url?: string;
-};
-type PlacesApi = {
-  AutocompleteService: new () => {
-    getPlacePredictions(
-      request: object,
-      callback: (results: Prediction[] | null, status: string) => void,
-    ): void;
-  };
-  PlacesService: new (element: HTMLElement) => {
-    getDetails(
-      request: object,
-      callback: (result: PlaceDetails | null, status: string) => void,
-    ): void;
-  };
-  PlacesServiceStatus: { OK: string };
-};
 type MapsApi = {
-  places?: PlacesApi;
   Map: new (element: HTMLElement, options: object) => {
     addListener(event: string, callback: (event: { latLng?: { lat(): number; lng(): number } }) => void): void;
     panTo(position: { lat: number; lng: number }): void;
@@ -97,12 +68,6 @@ export function HospitalRegistrationForm() {
   const [mapsMessage, setMapsMessage] = useState<string | null>(null);
   const [challengeId, setChallengeId] = useState<string | null>(null);
   const [mapsReady, setMapsReady] = useState(false);
-  const autocompleteService = useRef<InstanceType<
-    PlacesApi["AutocompleteService"]
-  > | null>(null);
-  const placesService = useRef<InstanceType<PlacesApi["PlacesService"]> | null>(
-    null,
-  );
   const mapElement = useRef<HTMLDivElement | null>(null);
   const map = useRef<InstanceType<MapsApi["Map"]> | null>(null);
   const marker = useRef<InstanceType<MapsApi["Marker"]> | null>(null);
@@ -129,12 +94,7 @@ export function HospitalRegistrationForm() {
         };
         const initialise = () => {
           const maps = mapsWindow.google?.maps;
-          const places = maps?.places;
-          if (!maps || !places || cancelled) return;
-          autocompleteService.current = new places.AutocompleteService();
-          placesService.current = new places.PlacesService(
-            document.createElement("div"),
-          );
+          if (!maps || cancelled) return;
           if (mapElement.current && !map.current) {
             const centre = { lat: 31.634, lng: 74.8723 };
             map.current = new maps.Map(mapElement.current, {
@@ -189,10 +149,10 @@ export function HospitalRegistrationForm() {
           setMapsReady(true);
           setMapsMessage(null);
         };
-        if (mapsWindow.google?.maps?.places) return initialise();
+        if (mapsWindow.google?.maps) return initialise();
         mapsWindow.initHospitalPlaces = initialise;
         const script = document.createElement("script");
-        script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(data.apiKey)}&libraries=places&callback=initHospitalPlaces&loading=async`;
+        script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(data.apiKey)}&callback=initHospitalPlaces&loading=async`;
         script.async = true;
         script.onerror = () =>
           !cancelled &&
@@ -210,108 +170,53 @@ export function HospitalRegistrationForm() {
 
   useEffect(() => {
     if (!mapsReady || query.trim().length < 2 || place?.name === query) return;
-    const timer = window.setTimeout(
-      () =>
-        autocompleteService.current?.getPlacePredictions(
-          {
-            input: `${query.trim()}, Amritsar, Punjab`,
-            componentRestrictions: { country: "in" },
-            types: ["hospital"],
-          },
-          (results, status) => {
-            const places = (
-              window as Window & { google?: { maps?: { places?: PlacesApi } } }
-            ).google?.maps?.places;
-            if (status !== places?.PlacesServiceStatus.OK || !results?.length) {
-              setSuggestions([]);
-              setMapsMessage(
-                "No Amritsar hospitals found. Try the full hospital or clinic name.",
-              );
-              return;
-            }
-            setSuggestions(
-              results.map((item) => ({
-                placeId: item.place_id,
-                name:
-                  item.structured_formatting?.main_text ??
-                  item.description ??
-                  "Hospital",
-                address:
-                  item.structured_formatting?.secondary_text ??
-                  "Amritsar, Punjab",
-              })),
-            );
-            setMapsMessage(null);
-          },
-        ),
-      300,
-    );
-    return () => window.clearTimeout(timer);
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      try {
+        const result = await api<{ suggestions: PlaceSuggestion[] }>(
+          `/api/places/autocomplete?q=${encodeURIComponent(query.trim())}`,
+          { signal: controller.signal },
+        );
+        setSuggestions(result.suggestions);
+        setMapsMessage(
+          result.suggestions.length
+            ? null
+            : "No Amritsar hospitals found. Try the full hospital or clinic name.",
+        );
+      } catch (cause) {
+        if ((cause as Error).name !== "AbortError") {
+          setSuggestions([]);
+          setMapsMessage((cause as Error).message);
+        }
+      }
+    }, 300);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
   }, [mapsReady, query, place?.name]);
 
-  function selectPlace(suggestion: PlaceSuggestion) {
+  async function selectPlace(suggestion: PlaceSuggestion) {
     setBusy(true);
     setError(null);
-    placesService.current?.getDetails(
-      {
-        placeId: suggestion.placeId,
-        fields: [
-          "place_id",
-          "name",
-          "formatted_address",
-          "geometry",
-          "types",
-          "url",
-        ],
-      },
-      (result, status) => {
-        const places = (
-          window as Window & { google?: { maps?: { places?: PlacesApi } } }
-        ).google?.maps?.places;
-        const address = result?.formatted_address ?? "";
-        const latitude = result?.geometry?.location?.lat();
-        const longitude = result?.geometry?.location?.lng();
-        if (
-          status !== places?.PlacesServiceStatus.OK ||
-          !result?.place_id ||
-          !result.name ||
-          !Number.isFinite(latitude) ||
-          !Number.isFinite(longitude)
-        )
-          setError(
-            "Could not load this Google Maps location. Please try again.",
-          );
-        else if (!/amritsar/i.test(address) || !/punjab|\bpb\b/i.test(address))
-          setError("Please select a hospital or clinic in Amritsar, Punjab.");
-        else if (
-          !result.types?.some(
-            (type) =>
-              type === "hospital" || type === "doctor" || type === "health",
-          )
-        )
-          setError("Please select a hospital or clinic from Google Maps.");
-        else {
-          const selected: Place = {
-            placeId: result.place_id,
-            name: result.name,
-            address,
-            city: "Amritsar",
-            latitude: latitude as number,
-            longitude: longitude as number,
-            googleMapsUri: result.url,
-          };
-          setPlace(selected);
-          const position = { lat: selected.latitude, lng: selected.longitude };
-          marker.current?.setPosition(position);
-          map.current?.panTo(position);
-          map.current?.setZoom(16);
-          setQuery(selected.name);
-          setSuggestions([]);
-          setMapsMessage(null);
-        }
-        setBusy(false);
-      },
-    );
+    try {
+      const result = await api<{ place: Place }>(
+        `/api/places/details?placeId=${encodeURIComponent(suggestion.placeId)}`,
+      );
+      const selected = result.place;
+      setPlace(selected);
+      const position = { lat: selected.latitude, lng: selected.longitude };
+      marker.current?.setPosition(position);
+      map.current?.panTo(position);
+      map.current?.setZoom(16);
+      setQuery(selected.name);
+      setSuggestions([]);
+      setMapsMessage(null);
+    } catch (cause) {
+      setError((cause as Error).message);
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function submit() {
