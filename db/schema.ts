@@ -30,6 +30,13 @@ export const cases = sqliteTable("cases", {
   otStatus: text("ot_status", { enum: ["awaiting_arrival", "arrived", "ready_for_ot", "case_started", "case_completed"] }).notNull().default("awaiting_arrival"),
   arrivedAt: text("arrived_at"), otReadyAt: text("ot_ready_at"), caseStartedAt: text("case_started_at"), caseCompletedAt: text("case_completed_at"), actualDurationMinutes: integer("actual_duration_minutes"),
   approvedAt: text("approved_at"), assignedAt: text("assigned_at"), closedAt: text("closed_at"),
+  postedByUserId: text("posted_by_user_id").references(() => users.id),
+  isEmergency: integer("is_emergency", { mode: "boolean" }).notNull().default(false),
+  requiredArrivalAt: text("required_arrival_at"),
+  sosStatus: text("sos_status", { enum: ["searching", "matched", "cancelled", "closed"] }),
+  sosOfferVersion: integer("sos_offer_version").notNull().default(1),
+  sosSearchRadiusKm: integer("sos_search_radius_km").notNull().default(15),
+  sosExpiresAt: text("sos_expires_at"), sosLastAlertedAt: text("sos_last_alerted_at"), cancelledAt: text("cancelled_at"),
   createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
 }, (table) => [index("cases_hospital_idx").on(table.hospitalId), index("cases_status_idx").on(table.status)]);
 
@@ -54,6 +61,8 @@ export const paymentAuditEvents=sqliteTable("payment_audit_events",{
 export const caseResponses = sqliteTable("case_responses", {
   id: text("id").primaryKey(), caseId: text("case_id").notNull().references(() => cases.id), clinicianUserId: text("clinician_user_id").notNull().references(() => users.id),
   proposedFeePaise: integer("proposed_fee_paise"), status: text("status", { enum: ["available", "selected", "accepted", "declined", "withdrawn"] }).notNull().default("available"), message: text("message"),
+  responseType: text("response_type", { enum: ["accept_offer", "bid", "decline"] }), offerVersion: integer("offer_version").notNull().default(1),
+  distanceMetres: integer("distance_metres"), etaMinutes: integer("eta_minutes"), locationCapturedAt: text("location_captured_at"),
   updatedAt: text("updated_at").notNull().default(sql`CURRENT_TIMESTAMP`),
   createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
 }, (table) => [uniqueIndex("case_response_unique").on(table.caseId, table.clinicianUserId)]);
@@ -119,6 +128,8 @@ export const clinicianProfiles = sqliteTable("clinician_profiles", {
   verificationStatus: text("verification_status", { enum: ["pending", "verified", "rejected"] }).notNull().default("pending"),
   availabilityStatus: text("availability_status", { enum: ["unavailable", "available"] }).notNull().default("unavailable"),
   availableUntil: text("available_until"),
+  availabilityLatitude: text("availability_latitude"), availabilityLongitude: text("availability_longitude"), availabilityLocationAt: text("availability_location_at"),
+  preferredEmergencyFeePaise: integer("preferred_emergency_fee_paise"),
   createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
 }, (table) => [uniqueIndex("clinician_registration_unique").on(table.stateCouncil, table.registrationNumber), uniqueIndex("clinician_user_unique").on(table.userId), index("clinician_available_idx").on(table.verificationStatus, table.availabilityStatus, table.availableUntil)]);
 
