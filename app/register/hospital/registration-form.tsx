@@ -56,6 +56,19 @@ type PlacesApi = {
   };
   PlacesServiceStatus: { OK: string };
 };
+type MapsApi = {
+  places?: PlacesApi;
+  Map: new (element: HTMLElement, options: object) => {
+    addListener(event: string, callback: (event: { latLng?: { lat(): number; lng(): number } }) => void): void;
+    panTo(position: { lat: number; lng: number }): void;
+    setZoom(zoom: number): void;
+  };
+  Marker: new (options: object) => { setPosition(position: { lat: number; lng: number }): void };
+  Geocoder: new () => {
+    geocode(request: object, callback: (results: Array<{ place_id?: string; formatted_address?: string }> | null, status: string) => void): void;
+  };
+  GeocoderStatus: { OK: string };
+};
 
 async function api<T>(url: string, options?: RequestInit): Promise<T> {
   const response = await fetch(url, {
@@ -90,6 +103,10 @@ export function HospitalRegistrationForm() {
   const placesService = useRef<InstanceType<PlacesApi["PlacesService"]> | null>(
     null,
   );
+  const mapElement = useRef<HTMLDivElement | null>(null);
+  const map = useRef<InstanceType<MapsApi["Map"]> | null>(null);
+  const marker = useRef<InstanceType<MapsApi["Marker"]> | null>(null);
+  const geocoder = useRef<InstanceType<MapsApi["Geocoder"]> | null>(null);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -107,16 +124,68 @@ export function HospitalRegistrationForm() {
       try {
         const data = await api<{ apiKey: string }>("/api/places/config");
         const mapsWindow = window as Window & {
-          google?: { maps?: { places?: PlacesApi } };
+          google?: { maps?: MapsApi };
           initHospitalPlaces?: () => void;
         };
         const initialise = () => {
-          const places = mapsWindow.google?.maps?.places;
-          if (!places || cancelled) return;
+          const maps = mapsWindow.google?.maps;
+          const places = maps?.places;
+          if (!maps || !places || cancelled) return;
           autocompleteService.current = new places.AutocompleteService();
           placesService.current = new places.PlacesService(
             document.createElement("div"),
           );
+          if (mapElement.current && !map.current) {
+            const centre = { lat: 31.634, lng: 74.8723 };
+            map.current = new maps.Map(mapElement.current, {
+              center: centre,
+              zoom: 12,
+              mapTypeControl: false,
+              streetViewControl: false,
+              fullscreenControl: false,
+              gestureHandling: "greedy",
+            });
+            marker.current = new maps.Marker({ map: map.current, position: centre, draggable: true });
+            geocoder.current = new maps.Geocoder();
+            const choosePin = (position: { lat: number; lng: number }) => {
+              marker.current?.setPosition(position);
+              geocoder.current?.geocode({ location: position }, (results, status) => {
+                if (status !== maps.GeocoderStatus.OK || !results?.[0]?.formatted_address) {
+                  setError("Could not identify this map location. Please try another pin.");
+                  return;
+                }
+                const address = results[0].formatted_address;
+                if (!/amritsar/i.test(address) || !/punjab|\bpb\b/i.test(address)) {
+                  setError("Please drop the pin within Amritsar, Punjab.");
+                  return;
+                }
+                const hospitalName = query.trim();
+                if (hospitalName.length < 2) {
+                  setError("Type the hospital or clinic name first, then drop the pin.");
+                  return;
+                }
+                setPlace({
+                  placeId: results[0].place_id ?? `pin-${position.lat}-${position.lng}`,
+                  name: hospitalName,
+                  address,
+                  city: "Amritsar",
+                  latitude: position.lat,
+                  longitude: position.lng,
+                  googleMapsUri: `https://www.google.com/maps/search/?api=1&query=${position.lat},${position.lng}`,
+                });
+                setSuggestions([]);
+                setError(null);
+                setMapsMessage(null);
+              });
+            };
+            map.current.addListener("click", (event) => {
+              if (event.latLng) choosePin({ lat: event.latLng.lat(), lng: event.latLng.lng() });
+            });
+            (marker.current as unknown as { addListener?: (event: string, callback: () => void) => void })?.addListener?.("dragend", () => {
+              const position = (marker.current as unknown as { getPosition?: () => { lat(): number; lng(): number } })?.getPosition?.();
+              if (position) choosePin({ lat: position.lat(), lng: position.lng() });
+            });
+          }
           setMapsReady(true);
           setMapsMessage(null);
         };
@@ -232,6 +301,10 @@ export function HospitalRegistrationForm() {
             googleMapsUri: result.url,
           };
           setPlace(selected);
+          const position = { lat: selected.latitude, lng: selected.longitude };
+          marker.current?.setPosition(position);
+          map.current?.panTo(position);
+          map.current?.setZoom(16);
           setQuery(selected.name);
           setSuggestions([]);
           setMapsMessage(null);
@@ -394,15 +467,14 @@ export function HospitalRegistrationForm() {
                   {mapsMessage && (
                     <p className="mt-2 text-sm text-amber-700">{mapsMessage}</p>
                   )}
+                  <div className="mt-4 overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
+                    <div ref={mapElement} className="h-64 w-full sm:h-80" aria-label="Select hospital location on map" />
+                    <p className="border-t border-slate-200 bg-white px-4 py-3 text-sm text-slate-600">
+                      Search above, or type the hospital name and tap the map to drop the pin. You can drag the pin for an exact location.
+                    </p>
+                  </div>
                   {place && (
                     <div className="mt-3 overflow-hidden rounded-xl border border-emerald-200 bg-emerald-50">
-                      <iframe
-                        title={`${place.name} on Google Maps`}
-                        className="h-44 w-full border-0"
-                        loading="lazy"
-                        referrerPolicy="no-referrer-when-downgrade"
-                        src={`https://www.google.com/maps?q=${place.latitude},${place.longitude}&z=16&output=embed`}
-                      />
                       <div className="p-4">
                         <p className="flex items-center gap-2 font-semibold text-emerald-900">
                           <CheckCircle2 className="size-5" />
@@ -410,6 +482,9 @@ export function HospitalRegistrationForm() {
                         </p>
                         <p className="mt-1 text-sm text-emerald-800">
                           {place.address}
+                        </p>
+                        <p className="mt-1 text-xs text-emerald-700">
+                          {place.latitude.toFixed(6)}, {place.longitude.toFixed(6)}
                         </p>
                         {place.googleMapsUri && (
                           <a

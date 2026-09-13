@@ -56,6 +56,7 @@ export async function getVerifiedHospitalPlace(placeId: string): Promise<Verifie
   const response = await fetch(`https://places.googleapis.com/v1/places/${encodeURIComponent(placeId)}`, {
     headers: {
       "X-Goog-Api-Key": env.GOOGLE_MAPS_API_KEY,
+      Referer: "https://anesthetist-on-call-foundation.drbhavneets.chatgpt.site/",
       "X-Goog-FieldMask": "id,displayName,formattedAddress,location,addressComponents,googleMapsUri,primaryType,types",
     },
   });
