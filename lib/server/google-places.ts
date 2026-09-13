@@ -52,11 +52,10 @@ export function verifyAmritsarHospital(place: GooglePlace): VerifiedHospitalPlac
 }
 
 export async function getVerifiedHospitalPlace(placeId: string): Promise<VerifiedHospitalPlace> {
-  if (!env.GOOGLE_MAPS_API_KEY) throw new GooglePlacesError("Hospital search needs Google Maps configuration before it can be used.", 503, "MAPS_NOT_CONFIGURED");
+  if (!env.GOOGLE_PLACES_SERVER_API_KEY) throw new GooglePlacesError("Hospital search needs Google Places configuration before it can be used.", 503, "PLACES_NOT_CONFIGURED");
   const response = await fetch(`https://places.googleapis.com/v1/places/${encodeURIComponent(placeId)}`, {
     headers: {
-      "X-Goog-Api-Key": env.GOOGLE_MAPS_API_KEY,
-      Referer: "https://anesthetist-on-call-foundation.drbhavneets.chatgpt.site/",
+      "X-Goog-Api-Key": env.GOOGLE_PLACES_SERVER_API_KEY,
       "X-Goog-FieldMask": "id,displayName,formattedAddress,location,addressComponents,googleMapsUri,primaryType,types",
     },
   });

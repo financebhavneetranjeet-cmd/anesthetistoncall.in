@@ -9,6 +9,7 @@ declare namespace Cloudflare {
     MSG91_FLOW_ID?: string;
     MSG91_WHATSAPP_TEMPLATE_ID?: string;
     GOOGLE_MAPS_API_KEY?: string;
+    GOOGLE_PLACES_SERVER_API_KEY?: string;
     ADMIN_EMAILS?: string;
     ADMIN_MOBILES?: string;
     MSG91_HOSPITAL_APPROVAL_TEMPLATE_ID?: string;
