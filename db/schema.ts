@@ -37,6 +37,8 @@ export const cases = sqliteTable("cases", {
   sosOfferVersion: integer("sos_offer_version").notNull().default(1),
   sosSearchRadiusKm: integer("sos_search_radius_km").notNull().default(15),
   sosExpiresAt: text("sos_expires_at"), sosLastAlertedAt: text("sos_last_alerted_at"), cancelledAt: text("cancelled_at"),
+  isPlanned: integer("is_planned",{mode:"boolean"}).notNull().default(false), bookingStatus:text("booking_status",{enum:["requested","selected","confirmed","reschedule_pending","cancelled"]}),
+  bookingBufferMinutes:integer("booking_buffer_minutes").notNull().default(30), scheduleRevision:integer("schedule_revision").notNull().default(1), rescheduleRequestedAt:text("reschedule_requested_at"), cancellationReason:text("cancellation_reason"), cancelledByUserId:text("cancelled_by_user_id").references(()=>users.id),
   createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
 }, (table) => [index("cases_hospital_idx").on(table.hospitalId), index("cases_status_idx").on(table.status)]);
 
@@ -132,6 +134,8 @@ export const clinicianProfiles = sqliteTable("clinician_profiles", {
   preferredEmergencyFeePaise: integer("preferred_emergency_fee_paise"),
   createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
 }, (table) => [uniqueIndex("clinician_registration_unique").on(table.stateCouncil, table.registrationNumber), uniqueIndex("clinician_user_unique").on(table.userId), index("clinician_available_idx").on(table.verificationStatus, table.availabilityStatus, table.availableUntil)]);
+
+export const availabilitySlots=sqliteTable("availability_slots",{id:text("id").primaryKey(),clinicianUserId:text("clinician_user_id").notNull().references(()=>users.id),status:text("status",{enum:["available","unavailable","tentative"]}).notNull(),startAt:text("start_at").notNull(),endAt:text("end_at").notNull(),preferredArea:text("preferred_area"),createdAt:text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),updatedAt:text("updated_at").notNull().default(sql`CURRENT_TIMESTAMP`)},t=>[index("availability_slot_clinician_time_idx").on(t.clinicianUserId,t.startAt,t.endAt)]);
 
 export const verificationDocuments = sqliteTable("verification_documents", {
   id: text("id").primaryKey(),
