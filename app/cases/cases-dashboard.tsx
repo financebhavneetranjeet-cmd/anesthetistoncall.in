@@ -30,6 +30,7 @@ type ResponseItem = {
   status: string;
   clinicianName: string;
   qualification: string;
+  match?: { score:number; reasons:string[]; dataState:string };
 };
 
 export function CasesDashboard({
@@ -89,8 +90,21 @@ export function CasesDashboard({
             <h1 className="text-2xl font-bold sm:text-3xl">Your cases</h1>
           </div>
           <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:gap-3">
-            <Link href="/calendar" className="grid min-h-11 place-items-center rounded-xl border bg-white px-4 py-2">Calendar</Link>
-            {(role === "hospital" || role === "surgeon") && <Link href="/planned" className="grid min-h-11 place-items-center rounded-xl bg-blue-700 px-4 py-2 font-semibold text-white">Advance case</Link>}
+            <Link
+              href="/calendar"
+              className="grid min-h-11 place-items-center rounded-xl border bg-white px-4 py-2"
+            >
+              Calendar
+            </Link>
+            {role === "anesthetist" && <Link href="/performance" className="grid min-h-11 place-items-center rounded-xl border bg-white px-4 py-2">My performance</Link>}
+            {(role === "hospital" || role === "surgeon") && (
+              <Link
+                href="/planned"
+                className="grid min-h-11 place-items-center rounded-xl bg-blue-700 px-4 py-2 font-semibold text-white"
+              >
+                Advance case
+              </Link>
+            )}
             <Link
               href="/payments"
               className="grid min-h-11 place-items-center rounded-xl border bg-white px-4 py-2"
@@ -290,6 +304,7 @@ export function CasesDashboard({
                       {response.proposedFeePaise
                         ? ` · ₹${(response.proposedFeePaise / 100).toLocaleString("en-IN")}`
                         : " · Available"}
+                      {response.match && <span className="mt-1 block text-sm text-blue-700"><b>Recommended Match — {response.match.score}/100</b> · {response.match.reasons.join(" • ")}</span>}
                     </span>
                     <button
                       onClick={() =>
