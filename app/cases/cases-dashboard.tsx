@@ -22,6 +22,7 @@ type CaseItem = {
   currentProposedFeePaise: number | null;
   assignedClinicianUserId: string | null;
   assignedClinicianName: string | null;
+  hospitalReliability?: {score:number;rating:number;ratingCount:number;paymentReliability:number;completedCases:number};
 };
 type ResponseItem = {
   id: string;
@@ -31,6 +32,7 @@ type ResponseItem = {
   clinicianName: string;
   qualification: string;
   match?: { score:number; reasons:string[]; dataState:string };
+  reliability?: { score:number;rating:number;ratingCount:number;completedCases:number;arrivalPerformance:string };
 };
 
 export function CasesDashboard({
@@ -112,6 +114,7 @@ export function CasesDashboard({
             >
               Payments
             </Link>
+            {(role === "hospital" || role === "anesthetist") && <Link href="/reviews" className="grid min-h-11 place-items-center rounded-xl border bg-white px-4 py-2">Ratings</Link>}
             <Link
               href="/notifications"
               className="grid min-h-11 place-items-center rounded-xl border bg-white px-4 py-2"
@@ -178,6 +181,7 @@ export function CasesDashboard({
                     {item.location || item.hospitalName} ·{" "}
                     {item.anaesthesiaType}
                   </p>
+                  {role === "anesthetist" && item.hospitalReliability && <p className="mt-2 text-sm text-slate-600">⭐ {item.hospitalReliability.ratingCount?item.hospitalReliability.rating:'New'} · Hospital reliability <b>{item.hospitalReliability.score}/100</b> · Payment {item.hospitalReliability.paymentReliability}% · {item.hospitalReliability.completedCases} completed</p>}
                 </div>
                 <div className="sm:text-right">
                   <p className="text-lg font-bold">
@@ -306,6 +310,7 @@ export function CasesDashboard({
                         ? ` · ₹${(response.proposedFeePaise / 100).toLocaleString("en-IN")}`
                         : " · Available"}
                       {response.match && <span className="mt-1 block text-sm text-blue-700"><b>Recommended Match — {response.match.score}/100</b> · {response.match.reasons.join(" • ")}</span>}
+                      {response.reliability && <span className="mt-1 block text-sm text-slate-600">⭐ {response.reliability.ratingCount?response.reliability.rating:'New'} · Reliability <b>{response.reliability.score}/100</b> · {response.reliability.completedCases} completed · Arrival {response.reliability.arrivalPerformance}</span>}
                     </span>
                     <button
                       onClick={() =>

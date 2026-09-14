@@ -127,6 +127,13 @@
       "when": 1789379559173,
       "tag": "0017_crazy_lilandra",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "6",
+      "when": 1789380858919,
+      "tag": "0018_wandering_wilson_fisk",
+      "breakpoints": true
     }
   ]
 }

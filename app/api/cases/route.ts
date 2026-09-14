@@ -3,6 +3,7 @@ import { z } from "zod";
 import { getSessionUser, isApprovedHospital, isVerifiedAnaesthetist, isVerifiedClinician } from "@/lib/server/session";
 import { jsonError, jsonOk } from "@/lib/server/http";
 import { auditCase } from "@/lib/server/case-audit";
+import { reliabilityFor } from "@/lib/server/ratings";
 
 const caseSchema = z.object({
   procedureName: z.string().trim().min(3).max(160), specialty: z.string().trim().min(2).max(100), location: z.string().trim().min(2).max(200), anaesthesiaType: z.string().trim().max(60).optional(), scheduledAt: z.string().datetime(),
@@ -17,9 +18,10 @@ export async function GET() {
   const clinician = isVerifiedAnaesthetist(user);
   if (!isVerifiedClinician(user) && !isApprovedHospital(user)) return jsonError("Verified member access required.", 403, "VERIFIED_MEMBER_REQUIRED");
   const where = user.role === "hospital" ? "c.hospital_id = ?" : user.role === "surgeon" ? "c.posted_by_user_id = ?" : "(c.status = 'open' OR (c.status IN ('offered','assigned','completed') AND c.assigned_clinician_user_id = ?))";
-  const query = `SELECT c.id,c.procedure_name AS procedureName,c.specialty,c.location,c.anaesthesia_type AS anaesthesiaType,c.scheduled_at AS scheduledAt,c.offered_fee_paise AS offeredFeePaise,c.final_agreed_fee_paise AS finalAgreedFeePaise,c.fee_locked_at AS feeLockedAt,c.ot_status AS otStatus,c.arrived_at AS arrivedAt,c.ot_ready_at AS otReadyAt,c.case_started_at AS caseStartedAt,c.case_completed_at AS caseCompletedAt,c.actual_duration_minutes AS actualDurationMinutes,c.status,c.urgency,c.duration_minutes AS durationMinutes,c.public_notes AS publicNotes,c.bidding_enabled AS biddingEnabled,c.assigned_clinician_user_id AS assignedClinicianUserId,au.full_name AS assignedClinicianName,h.name AS hospitalName,(SELECT COUNT(*) FROM case_responses r WHERE r.case_id=c.id AND r.status='available') AS responseCount,(SELECT r.status FROM case_responses r WHERE r.case_id=c.id AND r.clinician_user_id=? LIMIT 1) AS currentResponseStatus,(SELECT r.proposed_fee_paise FROM case_responses r WHERE r.case_id=c.id AND r.clinician_user_id=? LIMIT 1) AS currentProposedFeePaise FROM cases c JOIN hospitals h ON h.id=c.hospital_id LEFT JOIN users au ON au.id=c.assigned_clinician_user_id WHERE ${where} ORDER BY c.scheduled_at ASC`;
+  const query = `SELECT c.id,c.procedure_name AS procedureName,c.specialty,c.location,c.anaesthesia_type AS anaesthesiaType,c.scheduled_at AS scheduledAt,c.offered_fee_paise AS offeredFeePaise,c.final_agreed_fee_paise AS finalAgreedFeePaise,c.fee_locked_at AS feeLockedAt,c.ot_status AS otStatus,c.arrived_at AS arrivedAt,c.ot_ready_at AS otReadyAt,c.case_started_at AS caseStartedAt,c.case_completed_at AS caseCompletedAt,c.actual_duration_minutes AS actualDurationMinutes,c.status,c.urgency,c.duration_minutes AS durationMinutes,c.public_notes AS publicNotes,c.bidding_enabled AS biddingEnabled,c.assigned_clinician_user_id AS assignedClinicianUserId,au.full_name AS assignedClinicianName,h.name AS hospitalName,h.owner_user_id AS hospitalUserId,(SELECT COUNT(*) FROM case_responses r WHERE r.case_id=c.id AND r.status='available') AS responseCount,(SELECT r.status FROM case_responses r WHERE r.case_id=c.id AND r.clinician_user_id=? LIMIT 1) AS currentResponseStatus,(SELECT r.proposed_fee_paise FROM case_responses r WHERE r.case_id=c.id AND r.clinician_user_id=? LIMIT 1) AS currentProposedFeePaise FROM cases c JOIN hospitals h ON h.id=c.hospital_id LEFT JOIN users au ON au.id=c.assigned_clinician_user_id WHERE ${where} ORDER BY c.scheduled_at ASC`;
   const result = await env.DB.prepare(query).bind(user.id, user.id, user.role === "hospital" ? user.hospitalId : user.id).all();
-  return jsonOk({ cases: result.results });
+  const rows=result.results as any[];const enriched=clinician?await Promise.all(rows.map(async row=>({...row,hospitalReliability:await reliabilityFor(row.hospitalUserId)}))):rows;
+  return jsonOk({ cases: enriched });
 }
 
 export async function POST(request: Request) {

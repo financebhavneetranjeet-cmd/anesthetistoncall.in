@@ -106,6 +106,7 @@ export function AdminControlCentre() {
           </div>
           <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap">
             <Link href="/admin/performance" className="grid min-h-11 place-items-center rounded-xl border bg-white px-3 py-2 text-center sm:px-4">Ranking controls</Link>
+            <Link href="/admin/reviews" className="grid min-h-11 place-items-center rounded-xl border bg-white px-3 py-2 text-center sm:px-4">Review moderation</Link>
             <Link
               href="/admin"
               className="grid min-h-11 place-items-center rounded-xl border bg-white px-3 py-2 text-center sm:px-4"

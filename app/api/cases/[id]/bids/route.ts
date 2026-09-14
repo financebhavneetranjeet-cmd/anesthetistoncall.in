@@ -10,6 +10,7 @@ import { jsonError, jsonOk } from "@/lib/server/http";
 import { notifyUser } from "@/lib/server/notifications";
 import { auditCase } from "@/lib/server/case-audit";
 import { scoreMatch } from "@/lib/server/performance";
+import { reliabilityFor } from "@/lib/server/ratings";
 const bidSchema = z.object({
   proposedFeeRupees: z.number().int().positive().max(1_000_000).optional(),
   message: z.string().trim().max(300).optional(),
@@ -33,7 +34,7 @@ export async function GET(
   )
     .bind(id)
     .all();
-  const bids=await Promise.all((result.results as any[]).map(async r=>({...r,match:await scoreMatch({clinicianId:r.clinicianId,isEmergency:Boolean(owns.isEmergency),available:r.status==="available",etaMinutes:r.etaMinutes??null,offeredFeePaise:owns.offeredFeePaise,bidFeePaise:r.proposedFeePaise})})));return jsonOk({bids});
+  const bids=await Promise.all((result.results as any[]).map(async r=>({...r,match:await scoreMatch({clinicianId:r.clinicianId,isEmergency:Boolean(owns.isEmergency),available:r.status==="available",etaMinutes:r.etaMinutes??null,offeredFeePaise:owns.offeredFeePaise,bidFeePaise:r.proposedFeePaise}),reliability:await reliabilityFor(r.clinicianId)})));return jsonOk({bids});
 }
 export async function POST(
   request: Request,
