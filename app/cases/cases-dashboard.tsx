@@ -96,6 +96,7 @@ export function CasesDashboard({
             >
               Calendar
             </Link>
+            {role === "hospital" && approved && <Link href="/hospital/ot-dashboard" className="grid min-h-11 place-items-center rounded-xl bg-slate-950 px-4 py-2 font-semibold text-white">OT Live Board</Link>}
             {role === "anesthetist" && <Link href="/performance" className="grid min-h-11 place-items-center rounded-xl border bg-white px-4 py-2">My performance</Link>}
             {(role === "hospital" || role === "surgeon") && (
               <Link
