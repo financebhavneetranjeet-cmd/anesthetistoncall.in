@@ -3,7 +3,7 @@ import { z } from "zod";
 import { mobileSchema } from "@/lib/auth/otp";
 import { jsonError, jsonOk } from "@/lib/server/http";
 import { createSession } from "@/lib/server/session";
-import { findLoginUser, loginAllowed, postLoginDestination } from "@/lib/server/login";
+import { findLoginUser, loginAllowed, loginDeniedMessage, postLoginDestination } from "@/lib/server/login";
 
 const schema = z.object({ mobile: mobileSchema, purpose: z.enum(["login", "registration"]), accessToken: z.string().min(20).max(12000).refine(value => value.split(".").length === 3) });
 
@@ -64,7 +64,7 @@ export async function POST(request: Request) {
     const identifier = result ? verifiedIdentifier(result) ?? verifiedTokenIdentifier(accessToken) : null;
     if (!result || result.type !== "success" || identifier !== `91${mobile}`) return jsonError("The verified mobile does not match. Please verify this number again.", 401, "OTP_NOT_VERIFIED");
     const user = purpose === "login" ? await findLoginUser(mobile) : null;
-    if (purpose === "login" && user && !loginAllowed(user, mobile)) return jsonError("This account cannot sign in. Please contact the administrator.", 403, "LOGIN_UNAVAILABLE");
+    if (purpose === "login" && user && !loginAllowed(user, mobile)) { const denied = loginDeniedMessage(user); return jsonError(denied.message, 403, denied.code); }
     const challengePurpose = purpose === "login" && !user ? "registration" : purpose;
     // A deterministic UUID prevents the same provider token being exchanged twice, including concurrent requests.
     const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(accessToken));

@@ -21,22 +21,26 @@ export async function createSession(userId: string): Promise<void> {
   jar.set(COOKIE_NAME, token, { httpOnly: true, secure: true, sameSite: "lax", path: "/", expires });
 }
 
-export type SessionUser = { id: string; mobile: string; fullName: string; role: string; status: string; hospitalId: string | null; hospitalApprovalStatus: string | null; clinicianId: string | null; clinicianVerificationStatus: string | null };
+export type SessionUser = { id: string; mobile: string; fullName: string; role: string; status: string; accountStatus: "active" | "suspended" | "blocked"; hospitalId: string | null; hospitalApprovalStatus: string | null; clinicianId: string | null; clinicianVerificationStatus: string | null };
+
+export function hasActiveAccount(user: SessionUser | null): user is SessionUser {
+  return Boolean(user && user.accountStatus === "active");
+}
 
 export function isApprovedHospital(user: SessionUser | null): user is SessionUser {
-  return Boolean(user && user.role === "hospital" && user.status === "verified" && user.hospitalId && user.hospitalApprovalStatus === "approved");
+  return Boolean(hasActiveAccount(user) && user.role === "hospital" && user.status === "verified" && user.hospitalId && user.hospitalApprovalStatus === "approved");
 }
 
 export function isVerifiedClinician(user: SessionUser | null): user is SessionUser {
-  return Boolean(user && (user.role === "anesthetist" || user.role === "surgeon") && user.status === "verified" && user.clinicianId && user.clinicianVerificationStatus === "verified");
+  return Boolean(hasActiveAccount(user) && (user.role === "anesthetist" || user.role === "surgeon") && user.status === "verified" && user.clinicianId && user.clinicianVerificationStatus === "verified");
 }
 
 export function isVerifiedAnaesthetist(user: SessionUser | null): user is SessionUser {
-  return Boolean(user && user.role === "anesthetist" && user.status === "verified" && user.clinicianId && user.clinicianVerificationStatus === "verified");
+  return Boolean(hasActiveAccount(user) && user.role === "anesthetist" && user.status === "verified" && user.clinicianId && user.clinicianVerificationStatus === "verified");
 }
 
 export function isVerifiedPlatformUser(user: SessionUser | null): user is SessionUser {
-  return Boolean(user && (user.role === "admin" ? user.status === "verified" : isApprovedHospital(user) || isVerifiedClinician(user)));
+  return Boolean(hasActiveAccount(user) && (user.role === "admin" ? user.status === "verified" : isApprovedHospital(user) || isVerifiedClinician(user)));
 }
 
 export async function getSessionUser(): Promise<SessionUser | null> {
@@ -44,7 +48,7 @@ export async function getSessionUser(): Promise<SessionUser | null> {
   const token = (await cookies()).get(COOKIE_NAME)?.value;
   if (!token) return null;
   const tokenHash = await sha256(token);
-  return env.DB.prepare(`SELECT u.id, u.mobile, u.full_name AS fullName, u.role, u.status, h.id AS hospitalId, h.approval_status AS hospitalApprovalStatus, cp.id AS clinicianId, cp.verification_status AS clinicianVerificationStatus
+  return env.DB.prepare(`SELECT u.id, u.mobile, u.full_name AS fullName, u.role, u.status, CASE WHEN u.status = 'suspended' THEN 'suspended' ELSE u.account_status END AS accountStatus, h.id AS hospitalId, h.approval_status AS hospitalApprovalStatus, cp.id AS clinicianId, cp.verification_status AS clinicianVerificationStatus
     FROM sessions s JOIN users u ON u.id = s.user_id LEFT JOIN hospitals h ON h.owner_user_id = u.id LEFT JOIN clinician_profiles cp ON cp.user_id = u.id
     WHERE s.token_hash = ? AND datetime(s.expires_at) > CURRENT_TIMESTAMP LIMIT 1`).bind(tokenHash).first<SessionUser>();
 }

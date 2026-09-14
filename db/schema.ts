@@ -3,10 +3,12 @@ import { index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqli
 
 export const USER_ROLES = ["hospital", "anesthetist", "surgeon", "admin"] as const;
 export const USER_STATUSES = ["pending", "verified", "suspended"] as const;
+export const ACCOUNT_STATUSES = ["active", "suspended", "blocked"] as const;
 
 export const users = sqliteTable("users", {
   id: text("id").primaryKey(), mobile: text("mobile").notNull(), email: text("email"), fullName: text("full_name").notNull(),
   role: text("role", { enum: USER_ROLES }).notNull(), status: text("status", { enum: USER_STATUSES }).notNull().default("pending"),
+  accountStatus: text("account_status", { enum: ACCOUNT_STATUSES }).notNull().default("active"),
   medicalRegistrationNumber: text("medical_registration_number"), createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
   updatedAt: text("updated_at").notNull().default(sql`CURRENT_TIMESTAMP`),
 }, (table) => [uniqueIndex("users_mobile_unique").on(table.mobile), index("users_role_idx").on(table.role)]);
@@ -124,6 +126,17 @@ export const notificationDeliveries = sqliteTable("notification_deliveries", {
 export const adminAuditLogs = sqliteTable("admin_audit_logs", {
   id: text("id").primaryKey(), actorEmail: text("actor_email").notNull(), action: text("action").notNull(), targetType: text("target_type").notNull(), targetId: text("target_id").notNull(), details: text("details"), createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
 }, (table) => [index("admin_audit_created_idx").on(table.createdAt), index("admin_audit_target_idx").on(table.targetType, table.targetId)]);
+
+export const userAccessAuditLogs = sqliteTable("user_access_audit_logs", {
+  id: text("id").primaryKey(),
+  userId: text("user_id").notNull().references(() => users.id),
+  action: text("action", { enum: ["suspend", "block", "restore"] }).notNull(),
+  reason: text("reason").notNull(),
+  adminActor: text("admin_actor").notNull(),
+  previousStatus: text("previous_status", { enum: ACCOUNT_STATUSES }).notNull(),
+  newStatus: text("new_status", { enum: ACCOUNT_STATUSES }).notNull(),
+  createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+}, (table) => [index("user_access_audit_user_idx").on(table.userId, table.createdAt), index("user_access_audit_created_idx").on(table.createdAt)]);
 
 export const otpChallenges = sqliteTable("otp_challenges", {
   id: text("id").primaryKey(), mobile: text("mobile").notNull(), providerRequestId: text("provider_request_id"),

@@ -24,6 +24,9 @@ type User = {
   email: string | null;
   role: string;
   status: string;
+  accountStatus: "active" | "suspended" | "blocked";
+  verificationStatus: string;
+  hospitalName: string | null;
 };
 type Case = {
   id: string;
@@ -51,6 +54,7 @@ type Audit = {
   details: string | null;
   createdAt: string;
 };
+type AccessAudit = { id: string; userId: string; userName: string; action: string; reason: string; adminActor: string; previousStatus: string; newStatus: string; createdAt: string };
 export function AdminControlCentre() {
   const [data, setData] = useState<{
     stats: Stats;
@@ -58,14 +62,19 @@ export function AdminControlCentre() {
     cases: Case[];
     deliveries: Delivery[];
     audit: Audit[];
+    accessAudit: AccessAudit[];
   } | null>(null);
   const [q, setQ] = useState("");
   const [role, setRole] = useState("all");
+  const [verificationStatus, setVerificationStatus] = useState("all");
+  const [accountStatus, setAccountStatus] = useState("all");
   const [caseStatus, setCaseStatus] = useState("all");
   const [tab, setTab] = useState("users");
   const [msg, setMsg] = useState("");
+  const [accessAction, setAccessAction] = useState<{ user: User; action: "suspend" | "block" | "restore" } | null>(null);
+  const [reason, setReason] = useState("");
   const load = useCallback(async () => {
-    const p = new URLSearchParams({ q, role, caseStatus });
+    const p = new URLSearchParams({ q, role, verificationStatus, accountStatus, caseStatus });
     const r = await fetch(`/api/admin/control?${p}`);
     const j = (await r.json()) as {
       stats: Stats;
@@ -73,11 +82,12 @@ export function AdminControlCentre() {
       cases: Case[];
       deliveries: Delivery[];
       audit: Audit[];
+      accessAudit: AccessAudit[];
       error?: { message?: string };
     };
     if (r.ok) setData(j);
     else setMsg(j.error?.message ?? "Unable to load dashboard.");
-  }, [q, role, caseStatus]);
+  }, [q, role, verificationStatus, accountStatus, caseStatus]);
   useEffect(() => {
     const timer = setTimeout(() => void load(), 250);
     return () => clearTimeout(timer);
@@ -91,6 +101,11 @@ export function AdminControlCentre() {
     const j = (await r.json()) as { error?: { message?: string } };
     setMsg(r.ok ? "Action completed." : (j.error?.message ?? "Action failed."));
     if (r.ok) void load();
+  }
+  async function confirmAccessAction() {
+    if (!accessAction || reason.trim().length < 3) { setMsg("Enter a clear reason before confirming."); return; }
+    await action(`/api/admin/users/${accessAction.user.id}/status`, { action: accessAction.action, reason: reason.trim() });
+    setAccessAction(null); setReason("");
   }
   return (
     <main className="min-h-dvh bg-slate-100 px-3 py-5 text-slate-950 sm:p-8">
@@ -163,7 +178,7 @@ export function AdminControlCentre() {
           )}
         </section>
         <section className="mt-6 rounded-2xl border bg-white p-4">
-          <div className="grid gap-3 md:grid-cols-[1fr_180px_180px]">
+          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-[1fr_170px_180px_170px_180px]">
             <label className="flex items-center gap-2 rounded-xl border px-3">
               <Search className="size-4 text-slate-400" />
               <input
@@ -182,6 +197,12 @@ export function AdminControlCentre() {
               <option value="hospital">Hospitals</option>
               <option value="anesthetist">Anesthetists</option>
               <option value="surgeon">Surgeons</option>
+            </select>
+            <select value={verificationStatus} onChange={(e) => setVerificationStatus(e.target.value)} className="rounded-xl border p-3">
+              <option value="all">All verification</option><option value="verified">Verified</option><option value="pending">Pending</option><option value="rejected">Rejected</option>
+            </select>
+            <select value={accountStatus} onChange={(e) => setAccountStatus(e.target.value)} className="rounded-xl border p-3">
+              <option value="all">All account statuses</option><option value="active">Active</option><option value="suspended">Suspended</option><option value="blocked">Blocked</option>
             </select>
             <select
               value={caseStatus}
@@ -204,6 +225,7 @@ export function AdminControlCentre() {
             ["cases", "Cases"],
             ["delivery", "Delivery log"],
             ["audit", "Audit log"],
+            ["access", "Access log"],
           ].map(([id, label]) => (
             <button
               key={id}
@@ -229,18 +251,11 @@ export function AdminControlCentre() {
                     <p className="break-words text-sm text-slate-500">
                       {u.role} · {u.mobile} · {u.email ?? "No email"}
                     </p>
+                    <p className="mt-1 text-sm"><StatusBadge value={u.accountStatus} /><span className="ml-2 text-slate-500">Verification: {u.verificationStatus}</span></p>
                   </div>
-                  <button
-                    onClick={() =>
-                      void action(`/api/admin/users/${u.id}/status`, {
-                        status:
-                          u.status === "suspended" ? "verified" : "suspended",
-                      })
-                    }
-                    className={`min-h-11 w-full rounded-lg px-3 py-2 text-sm font-semibold sm:w-auto ${u.status === "suspended" ? "bg-emerald-700 text-white" : "border border-red-200 text-red-700"}`}
-                  >
-                    {u.status === "suspended" ? "Reactivate" : "Suspend"}
-                  </button>
+                  {u.role !== "admin" && <div className="grid grid-cols-2 gap-2 sm:flex">
+                    {u.accountStatus === "active" ? <><button onClick={() => setAccessAction({ user: u, action: "suspend" })} className="min-h-11 rounded-lg border border-amber-300 px-3 py-2 text-sm font-semibold text-amber-800">Suspend</button><button onClick={() => setAccessAction({ user: u, action: "block" })} className="min-h-11 rounded-lg bg-red-700 px-3 py-2 text-sm font-semibold text-white">Block</button></> : <button onClick={() => setAccessAction({ user: u, action: "restore" })} className="col-span-2 min-h-11 rounded-lg bg-emerald-700 px-3 py-2 text-sm font-semibold text-white">Restore / Reactivate</button>}
+                  </div>}
                 </article>
               ))}
             </div>
@@ -317,7 +332,7 @@ export function AdminControlCentre() {
                 </article>
               ))}
             </div>
-          ) : (
+          ) : tab === "audit" ? (
             <div>
               {data.audit.map((a) => (
                 <article
@@ -332,12 +347,14 @@ export function AdminControlCentre() {
                 </article>
               ))}
             </div>
-          )}
+          ) : <div>{data.accessAudit.map((a) => <article key={a.id} className="border-b p-4 last:border-0"><div className="flex flex-wrap items-center gap-2"><b>{a.userName}</b><StatusBadge value={a.newStatus} /></div><p className="mt-1 text-sm text-slate-600">{a.previousStatus} → {a.newStatus} · {a.action}</p><p className="mt-1 text-sm">Reason: {a.reason}</p><p className="mt-1 break-words text-xs text-slate-500">{a.adminActor} · {new Date(a.createdAt).toLocaleString("en-IN")}</p></article>)}</div>}
         </section>
       </div>
+      {accessAction && <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/55 p-4" role="dialog" aria-modal="true" aria-labelledby="access-action-title"><section className="w-full max-w-lg rounded-2xl bg-white p-5 shadow-2xl sm:p-6"><h2 id="access-action-title" className="text-xl font-bold capitalize">{accessAction.action} {accessAction.user.fullName}?</h2><p className="mt-2 text-sm leading-6 text-slate-600">This immediately restricts protected platform access. Existing clinical, case, payment, rating and incident records will be retained.</p><label className="mt-5 block text-sm font-semibold">Reason<textarea autoFocus value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} rows={4} placeholder="Enter the reason for this action" className="mt-2 w-full rounded-xl border p-3 font-normal outline-none focus:border-blue-600" /></label><div className="mt-5 grid grid-cols-2 gap-3"><button onClick={() => { setAccessAction(null); setReason(""); }} className="min-h-12 rounded-xl border font-semibold">Cancel</button><button onClick={() => void confirmAccessAction()} disabled={reason.trim().length < 3} className="min-h-12 rounded-xl bg-slate-900 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40">Confirm {accessAction.action}</button></div></section></div>}
     </main>
   );
 }
+function StatusBadge({ value }: { value: string }) { const tone = value === "active" ? "bg-emerald-100 text-emerald-800" : value === "blocked" ? "bg-red-100 text-red-800" : "bg-amber-100 text-amber-800"; return <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-bold capitalize ${tone}`}>{value}</span>; }
 function Metric({
   icon,
   label,

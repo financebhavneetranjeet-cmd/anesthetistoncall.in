@@ -5,7 +5,7 @@ import { isAdminMobile } from "./login";
 
 export async function getAdminIdentity(): Promise<{ name: string; actor: string } | null> {
   const session = await getSessionUser();
-  if (session?.role === "admin" && session.status === "verified" && isAdminMobile(session.mobile)) {
+  if (session?.role === "admin" && session.status === "verified" && session.accountStatus === "active" && isAdminMobile(session.mobile)) {
     return { name: session.fullName, actor: `mobile:${session.mobile}` };
   }
   const user = await getChatGPTUser();
