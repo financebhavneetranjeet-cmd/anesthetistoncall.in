@@ -141,6 +141,13 @@
       "when": 1789382502291,
       "tag": "0019_goofy_lady_bullseye",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "6",
+      "when": 1789384432747,
+      "tag": "0020_quick_mole_man",
+      "breakpoints": true
     }
   ]
 }
