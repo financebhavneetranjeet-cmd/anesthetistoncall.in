@@ -6,11 +6,11 @@ const login = read("lib/server/login.ts") + read("app/api/otp/verify/route.ts") 
 const api = read("app/api/admin/users/[id]/status/route.ts");
 const control = read("app/api/admin/control/route.ts") + read("app/admin/control/admin-control-centre.tsx");
 const required = [
-  [schema, ["ACCOUNT_STATUSES", "active", "suspended", "blocked", "userAccessAuditLogs", "previousStatus", "newStatus", "adminActor"]],
+  [schema, ["ACCOUNT_STATUSES", "active", "suspended", "blocked", "suspendedUntil", "userAccessAuditLogs", "previousStatus", "newStatus", "adminActor", "suspensionExpiresAt"]],
   [session, ["hasActiveAccount", "accountStatus === \"active\"", "isApprovedHospital", "isVerifiedClinician", "isVerifiedAnaesthetist", "isVerifiedPlatformUser"]],
-  [login, ["ACCOUNT_BLOCKED", "ACCOUNT_SUSPENDED", "Your account has been blocked by the administrator. Please contact support."]],
-  [api, ["getAdminIdentity", "role === \"admin\"", "A reason is required", "DELETE FROM sessions", "user_access_audit_logs", "restore"]],
-  [control, ["verificationStatus", "accountStatus", "Suspend", "Block", "Restore / Reactivate", "Reason", "Access log"]],
+  [login, ["ACCOUNT_BLOCKED", "ACCOUNT_SUSPENDED", "Temporary suspension expired automatically.", "suspended_until"]],
+  [api, ["getAdminIdentity", "role === \"admin\"", "A reason is required", "Choose a future suspension expiry.", "DELETE FROM sessions", "user_access_audit_logs", "restore"]],
+  [control, ["verificationStatus", "accountStatus", "Suspend", "Block", "Restore / Reactivate", "Suspension period", "Reason", "Access log"]],
 ];
 const missing = required.flatMap(([source, markers]) => markers.filter(marker => !source.includes(marker)));
 if (missing.length) throw new Error(`Task 24 verification failed: ${missing.join(", ")}`);

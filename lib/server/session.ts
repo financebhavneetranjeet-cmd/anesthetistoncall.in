@@ -50,7 +50,9 @@ export async function getSessionUser(): Promise<SessionUser | null> {
   const tokenHash = await sha256(token);
   return env.DB.prepare(`SELECT u.id, u.mobile, u.full_name AS fullName, u.role, u.status, CASE WHEN u.status = 'suspended' THEN 'suspended' ELSE u.account_status END AS accountStatus, h.id AS hospitalId, h.approval_status AS hospitalApprovalStatus, cp.id AS clinicianId, cp.verification_status AS clinicianVerificationStatus
     FROM sessions s JOIN users u ON u.id = s.user_id LEFT JOIN hospitals h ON h.owner_user_id = u.id LEFT JOIN clinician_profiles cp ON cp.user_id = u.id
-    WHERE s.token_hash = ? AND datetime(s.expires_at) > CURRENT_TIMESTAMP LIMIT 1`).bind(tokenHash).first<SessionUser>();
+    WHERE s.token_hash = ? AND datetime(s.expires_at) > CURRENT_TIMESTAMP
+      AND u.account_status = 'active' AND u.status != 'suspended'
+    LIMIT 1`).bind(tokenHash).first<SessionUser>();
 }
 
 export async function clearSession(): Promise<void> {

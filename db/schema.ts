@@ -9,6 +9,7 @@ export const users = sqliteTable("users", {
   id: text("id").primaryKey(), mobile: text("mobile").notNull(), email: text("email"), fullName: text("full_name").notNull(),
   role: text("role", { enum: USER_ROLES }).notNull(), status: text("status", { enum: USER_STATUSES }).notNull().default("pending"),
   accountStatus: text("account_status", { enum: ACCOUNT_STATUSES }).notNull().default("active"),
+  suspendedUntil: text("suspended_until"),
   medicalRegistrationNumber: text("medical_registration_number"), createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
   updatedAt: text("updated_at").notNull().default(sql`CURRENT_TIMESTAMP`),
 }, (table) => [uniqueIndex("users_mobile_unique").on(table.mobile), index("users_role_idx").on(table.role)]);
@@ -135,6 +136,7 @@ export const userAccessAuditLogs = sqliteTable("user_access_audit_logs", {
   adminActor: text("admin_actor").notNull(),
   previousStatus: text("previous_status", { enum: ACCOUNT_STATUSES }).notNull(),
   newStatus: text("new_status", { enum: ACCOUNT_STATUSES }).notNull(),
+  suspensionExpiresAt: text("suspension_expires_at"),
   createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
 }, (table) => [index("user_access_audit_user_idx").on(table.userId, table.createdAt), index("user_access_audit_created_idx").on(table.createdAt)]);
 

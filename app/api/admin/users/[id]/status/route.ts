@@ -3,7 +3,15 @@ import { z } from "zod";
 import { getAdminIdentity } from "@/lib/server/admin";
 import { jsonError, jsonOk } from "@/lib/server/http";
 
-const schema = z.object({ action: z.enum(["suspend", "block", "restore"]), reason: z.string().trim().min(3, "A reason is required.").max(500) });
+const schema = z.object({
+  action: z.enum(["suspend", "block", "restore"]),
+  reason: z.string().trim().min(3, "A reason is required.").max(500),
+  suspensionExpiresAt: z.string().datetime().optional(),
+}).superRefine((value, ctx) => {
+  if (value.action === "suspend" && (!value.suspensionExpiresAt || new Date(value.suspensionExpiresAt).getTime() <= Date.now())) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["suspensionExpiresAt"], message: "Choose a future suspension expiry." });
+  }
+});
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const admin = await getAdminIdentity();
@@ -18,10 +26,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const newStatus = parsed.data.action === "restore" ? "active" : parsed.data.action === "block" ? "blocked" : "suspended";
   if (user.accountStatus === newStatus) return jsonError(`Account is already ${newStatus}.`, 409);
   await env.DB.batch([
-    env.DB.prepare("UPDATE users SET account_status = ?, status = CASE WHEN ? = 'active' AND status = 'suspended' THEN 'verified' ELSE status END, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND role != 'admin'").bind(newStatus, newStatus, id),
-    env.DB.prepare("INSERT INTO user_access_audit_logs (id, user_id, action, reason, admin_actor, previous_status, new_status) VALUES (?, ?, ?, ?, ?, ?, ?)").bind(crypto.randomUUID(), id, parsed.data.action, parsed.data.reason, admin.actor, user.accountStatus, newStatus),
+    env.DB.prepare("UPDATE users SET account_status = ?, suspended_until = ?, status = CASE WHEN ? = 'active' AND status = 'suspended' THEN 'verified' ELSE status END, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND role != 'admin'").bind(newStatus, newStatus === "suspended" ? parsed.data.suspensionExpiresAt : null, newStatus, id),
+    env.DB.prepare("INSERT INTO user_access_audit_logs (id, user_id, action, reason, admin_actor, previous_status, new_status, suspension_expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").bind(crypto.randomUUID(), id, parsed.data.action, parsed.data.reason, admin.actor, user.accountStatus, newStatus, newStatus === "suspended" ? parsed.data.suspensionExpiresAt : null),
     env.DB.prepare("INSERT INTO admin_audit_logs (id, actor_email, action, target_type, target_id, details) VALUES (?, ?, ?, 'user', ?, ?)").bind(crypto.randomUUID(), admin.actor, `user_${parsed.data.action}`, id, JSON.stringify({ reason: parsed.data.reason, previousStatus: user.accountStatus, newStatus })),
     ...(newStatus === "active" ? [] : [env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(id)]),
   ]);
-  return jsonOk({ user: { id, accountStatus: newStatus } });
+  return jsonOk({ user: { id, accountStatus: newStatus, suspensionExpiresAt: newStatus === "suspended" ? parsed.data.suspensionExpiresAt : null } });
 }
