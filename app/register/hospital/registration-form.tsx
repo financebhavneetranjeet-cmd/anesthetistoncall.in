@@ -74,6 +74,7 @@ export function HospitalRegistrationForm() {
   const [mapsMessage, setMapsMessage] = useState<string | null>(null);
   const [challengeId, setChallengeId] = useState<string | null>(null);
   const [mapsReady, setMapsReady] = useState(false);
+  const [mapFallback, setMapFallback] = useState(false);
   const [searching, setSearching] = useState(false);
   const mapElement = useRef<HTMLDivElement | null>(null);
   const map = useRef<InstanceType<MapsApi["Map"]> | null>(null);
@@ -98,6 +99,15 @@ export function HospitalRegistrationForm() {
         const mapsWindow = window as Window & {
           google?: { maps?: MapsApi };
           initHospitalPlaces?: () => void;
+          gm_authFailure?: () => void;
+        };
+        const previousAuthFailure = mapsWindow.gm_authFailure;
+        mapsWindow.gm_authFailure = () => {
+          if (cancelled) return;
+          setMapsReady(false);
+          setMapFallback(true);
+          setMapsMessage("The interactive map is temporarily unavailable. Search and select your hospital above; its verified Google location will still be saved.");
+          previousAuthFailure?.();
         };
         const initialise = () => {
           const maps = mapsWindow.google?.maps;
@@ -162,8 +172,7 @@ export function HospitalRegistrationForm() {
         script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(data.apiKey)}&callback=initHospitalPlaces&loading=async`;
         script.async = true;
         script.onerror = () =>
-          !cancelled &&
-          setMapsMessage("Google Maps could not be loaded. Please try again.");
+          !cancelled && (setMapFallback(true), setMapsMessage("The interactive map is temporarily unavailable. Search and select your hospital above."));
         document.head.appendChild(script);
       } catch (cause) {
         if (!cancelled) setMapsMessage((cause as Error).message);
@@ -387,7 +396,7 @@ export function HospitalRegistrationForm() {
                   )}
                   <div className="mt-4 overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
                     <div className="relative">
-                      <div ref={mapElement} className="h-64 w-full sm:h-80" aria-label="Select hospital location on map" />
+                      {mapFallback ? <iframe title="Hospital location map" src={`https://www.google.com/maps?q=${place?.latitude ?? 31.634},${place?.longitude ?? 74.8723}&z=${place ? 16 : 12}&output=embed`} className="h-64 w-full border-0 sm:h-80" loading="lazy" referrerPolicy="no-referrer-when-downgrade" /> : <div ref={mapElement} className="h-64 w-full sm:h-80" aria-label="Select hospital location on map" />}
                       {!mapsReady && !mapsMessage && <div className="absolute inset-0 grid place-items-center bg-slate-100/90 text-sm font-medium text-slate-600"><span className="flex items-center gap-2"><Loader2 className="size-5 animate-spin" /> Loading live map…</span></div>}
                     </div>
                     <p className="border-t border-slate-200 bg-white px-4 py-3 text-sm text-slate-600">
