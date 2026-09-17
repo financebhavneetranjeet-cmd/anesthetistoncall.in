@@ -9,5 +9,5 @@ export async function GET() {
       503,
       "MAPS_NOT_CONFIGURED",
     );
-  return jsonOk({ apiKey });
+  return new Response(JSON.stringify({ ok: true, apiKey }), { headers: { "content-type": "application/json", "cache-control": "private, max-age=300" } });
 }

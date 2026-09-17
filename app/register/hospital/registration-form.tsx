@@ -19,6 +19,7 @@ import {
   clearRegistrationHandoff,
   readRegistrationHandoff,
 } from "@/lib/auth/registration-handoff";
+import { loadGoogleMaps, type GoogleMapsApi as MapsApi } from "@/lib/client/google-maps";
 
 type PlaceSuggestion = { placeId: string; name: string; address: string };
 type Place = PlaceSuggestion & {
@@ -28,19 +29,6 @@ type Place = PlaceSuggestion & {
   googleMapsUri?: string;
 };
 type Step = "details" | "review" | "pending";
-type MapsApi = {
-  Map: new (element: HTMLElement, options: object) => {
-    addListener(event: string, callback: (event: { latLng?: { lat(): number; lng(): number } }) => void): void;
-    panTo(position: { lat: number; lng: number }): void;
-    setZoom(zoom: number): void;
-  };
-  Marker: new (options: object) => { setPosition(position: { lat: number; lng: number }): void };
-  Geocoder: new () => {
-    geocode(request: object, callback: (results: Array<{ place_id?: string; formatted_address?: string }> | null, status: string) => void): void;
-  };
-  GeocoderStatus: { OK: string };
-};
-
 async function api<T>(url: string, options?: RequestInit): Promise<T> {
   let response: Response;
   try {
@@ -96,22 +84,9 @@ export function HospitalRegistrationForm() {
     async function loadMaps() {
       try {
         const data = await api<{ apiKey: string }>("/api/places/config");
-        const mapsWindow = window as Window & {
-          google?: { maps?: MapsApi };
-          initHospitalPlaces?: () => void;
-          gm_authFailure?: () => void;
-        };
-        const previousAuthFailure = mapsWindow.gm_authFailure;
-        mapsWindow.gm_authFailure = () => {
-          if (cancelled) return;
-          setMapsReady(false);
-          setMapFallback(true);
-          setMapsMessage("The interactive map is temporarily unavailable. Search and select your hospital above; its verified Google location will still be saved.");
-          previousAuthFailure?.();
-        };
+        const maps = await loadGoogleMaps(data.apiKey);
         const initialise = () => {
-          const maps = mapsWindow.google?.maps;
-          if (!maps || cancelled) return;
+          if (cancelled) return;
           if (mapElement.current && !map.current) {
             const centre = { lat: 31.634, lng: 74.8723 };
             map.current = new maps.Map(mapElement.current, {
@@ -158,24 +133,21 @@ export function HospitalRegistrationForm() {
             map.current.addListener("click", (event) => {
               if (event.latLng) choosePin({ lat: event.latLng.lat(), lng: event.latLng.lng() });
             });
-            (marker.current as unknown as { addListener?: (event: string, callback: () => void) => void })?.addListener?.("dragend", () => {
-              const position = (marker.current as unknown as { getPosition?: () => { lat(): number; lng(): number } })?.getPosition?.();
+            marker.current?.addListener?.("dragend", () => {
+              const position = marker.current?.getPosition?.();
               if (position) choosePin({ lat: position.lat(), lng: position.lng() });
             });
           }
           setMapsReady(true);
           setMapsMessage(null);
         };
-        if (mapsWindow.google?.maps) return initialise();
-        mapsWindow.initHospitalPlaces = initialise;
-        const script = document.createElement("script");
-        script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(data.apiKey)}&callback=initHospitalPlaces&loading=async`;
-        script.async = true;
-        script.onerror = () =>
-          !cancelled && (setMapFallback(true), setMapsMessage("The interactive map is temporarily unavailable. Search and select your hospital above."));
-        document.head.appendChild(script);
+        initialise();
       } catch (cause) {
-        if (!cancelled) setMapsMessage((cause as Error).message);
+        if (!cancelled) {
+          setMapsReady(false);
+          setMapFallback(true);
+          setMapsMessage(`${(cause as Error).message} Search and select your hospital above; its verified location can still be saved.`);
+        }
       }
     }
     loadMaps();

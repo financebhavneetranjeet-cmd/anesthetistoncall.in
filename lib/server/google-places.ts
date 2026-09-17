@@ -26,6 +26,26 @@ export class GooglePlacesError extends Error {
   constructor(message: string, public status: number, public code: string) { super(message); }
 }
 
+const GOOGLE_TIMEOUT_MS = 6500;
+
+function googleError(status: number) {
+  if (status === 429) return new GooglePlacesError("Hospital search is busy right now. Please wait a moment and try again.", 503, "MAPS_QUOTA");
+  if (status === 401 || status === 403) return new GooglePlacesError("Google Maps is not authorised for hospital search. Please contact support.", 503, "MAPS_AUTH");
+  return new GooglePlacesError("Unable to verify this hospital with Google Maps.", 502, "MAPS_ERROR");
+}
+
+export async function fetchGooglePlaces(input: string | URL, init: RequestInit = {}) {
+  let response: Response;
+  try {
+    response = await fetch(input, { ...init, signal: AbortSignal.timeout(GOOGLE_TIMEOUT_MS) });
+  } catch (error) {
+    if ((error as Error).name === "TimeoutError") throw new GooglePlacesError("Google Maps took too long to respond. Please try again.", 504, "MAPS_TIMEOUT");
+    throw new GooglePlacesError("Google Maps is temporarily unreachable. Please try again.", 502, "MAPS_NETWORK");
+  }
+  if (!response.ok) throw googleError(response.status);
+  return response;
+}
+
 const allowedMedicalTypes = new Set(["hospital", "medical_clinic", "doctor"]);
 
 function component(place: GooglePlace, ...types: string[]) {
@@ -53,12 +73,11 @@ export function verifyAmritsarHospital(place: GooglePlace): VerifiedHospitalPlac
 
 export async function getVerifiedHospitalPlace(placeId: string): Promise<VerifiedHospitalPlace> {
   if (!env.GOOGLE_PLACES_SERVER_API_KEY) throw new GooglePlacesError("Hospital search needs Google Places configuration before it can be used.", 503, "PLACES_NOT_CONFIGURED");
-  const response = await fetch(`https://places.googleapis.com/v1/places/${encodeURIComponent(placeId)}`, {
+  const response = await fetchGooglePlaces(`https://places.googleapis.com/v1/places/${encodeURIComponent(placeId)}`, {
     headers: {
       "X-Goog-Api-Key": env.GOOGLE_PLACES_SERVER_API_KEY,
       "X-Goog-FieldMask": "id,displayName,formattedAddress,location,addressComponents,googleMapsUri,primaryType,types",
     },
   });
-  if (!response.ok) throw new GooglePlacesError("Unable to verify this hospital with Google Maps.", 502, "MAPS_ERROR");
   return verifyAmritsarHospital(await response.json() as GooglePlace);
 }
