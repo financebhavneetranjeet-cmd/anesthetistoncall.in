@@ -2,6 +2,16 @@ import { env } from "cloudflare:workers";
 
 export const approvalNoticeId = (hospitalId: string) => `hospital-approved:${hospitalId}`;
 
+const maskedMobile = (mobile: string) => `******${mobile.slice(-4)}`;
+
+function logApprovalSmsError(
+  event: string,
+  details: Record<string, string | number | boolean | null>,
+) {
+  // Keep provider credentials and the full mobile number out of Worker logs.
+  console.error("Hospital approval SMS", { event, ...details });
+}
+
 export function approvalNoticeStatements(hospitalId: string, userId: string) {
   const db = env.DB!;
   const id = approvalNoticeId(hospitalId);
@@ -13,14 +23,20 @@ export function approvalNoticeStatements(hospitalId: string, userId: string) {
 }
 
 export async function sendHospitalApprovalSms(deliveryId: string, retry = false): Promise<string> {
-  if (!env.DB) return "failed";
+  if (!env.DB) {
+    logApprovalSmsError("database_unavailable", { deliveryId, retry });
+    return "failed";
+  }
   const db = env.DB;
   const row = await db.prepare("SELECT d.status,d.error_code AS errorCode,u.mobile,u.full_name AS contactName,h.name AS hospitalName FROM notification_deliveries d JOIN notifications n ON n.id=d.notification_id JOIN users u ON u.id=n.user_id JOIN hospitals h ON h.owner_user_id=u.id AND n.id='hospital-approved:' || h.id WHERE d.id=? AND n.kind='hospital_approved' AND h.approval_status='approved' LIMIT 1")
     .bind(deliveryId).first<{ status: string; errorCode: string | null; mobile: string; contactName: string; hospitalName: string }>();
-  if (!row) return "not_found";
+  if (!row) {
+    logApprovalSmsError("delivery_not_found_or_account_not_approved", { deliveryId, retry });
+    return "not_found";
+  }
   if (!["failed", "skipped"].includes(row.status) || (!retry && row.errorCode !== "SMS_PENDING")) return row.status;
   let configError: string | null = !env.MSG91_AUTH_KEY || !env.MSG91_HOSPITAL_APPROVAL_TEMPLATE_ID ? "APPROVAL_SMS_NOT_CONFIGURED" : null;
-  const values: Record<string, string> = { hospitalName: row.hospitalName, contactName: row.contactName, loginUrl: "https://anesthetist-on-call-foundation.drbhavneets.chatgpt.site/login" };
+  const values: Record<string, string> = { hospitalName: row.hospitalName, contactName: row.contactName, loginUrl: "https://anesthetistoncall.in/login" };
   const variables: Record<string, string> = {};
   try {
     const mapping: unknown = JSON.parse(env.MSG91_HOSPITAL_APPROVAL_VARIABLES ?? "{}");
@@ -33,6 +49,7 @@ export async function sendHospitalApprovalSms(deliveryId: string, retry = false)
   if (!/^[6-9]\d{9}$/.test(row.mobile)) configError = "INVALID_MOBILE";
   if (configError) {
     await db.prepare("UPDATE notification_deliveries SET status='skipped',error_code=?,attempted_at=CURRENT_TIMESTAMP WHERE id=? AND status IN ('failed','skipped')").bind(configError, deliveryId).run();
+    logApprovalSmsError("not_sent", { deliveryId, retry, errorCode: configError, mobile: maskedMobile(row.mobile) });
     return "skipped";
   }
   // A single atomic claim prevents duplicate sends from concurrent approvals or retries.
@@ -49,7 +66,24 @@ export async function sendHospitalApprovalSms(deliveryId: string, retry = false)
     const accepted = response.ok && data?.type === "success" && typeof requestId === "string" && requestId.length > 0;
     status = accepted ? "sent" : "failed";
     errorCode = accepted ? null : response.ok ? "PROVIDER_REJECTED" : `HTTP_${response.status}`;
-  } catch { /* Preserve the approval; an administrator can retry the recorded failure. */ }
+    if (!accepted) {
+      logApprovalSmsError("provider_rejected", {
+        deliveryId,
+        retry,
+        httpStatus: response.status,
+        providerType: data?.type ?? null,
+        mobile: maskedMobile(row.mobile),
+      });
+    }
+  } catch (error) {
+    // Preserve the approval; an administrator can retry the recorded failure.
+    logApprovalSmsError("request_failed", {
+      deliveryId,
+      retry,
+      errorName: error instanceof Error ? error.name : "unknown_error",
+      mobile: maskedMobile(row.mobile),
+    });
+  }
   await db.prepare("UPDATE notification_deliveries SET status=?,provider_request_id=?,error_code=?,attempted_at=CURRENT_TIMESTAMP WHERE id=? AND status='sending'").bind(status, requestId, errorCode, deliveryId).run();
   return status;
 }
