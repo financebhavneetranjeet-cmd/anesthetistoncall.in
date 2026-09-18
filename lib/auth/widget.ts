@@ -34,22 +34,29 @@ let scriptReady: Promise<void> | undefined;
 let widgetReady: Promise<void> | undefined;
 let providerOperationActive = false;
 
+function waitForProviderInitialiser(timeoutMs: number) {
+  if (window.initSendOTP) return Promise.resolve();
+  return new Promise<void>((resolve, reject) => {
+    const startedAt = Date.now();
+    const timer = window.setInterval(() => {
+      if (window.initSendOTP) {
+        window.clearInterval(timer);
+        resolve();
+      } else if (Date.now() - startedAt >= timeoutMs) {
+        window.clearInterval(timer);
+        reject(new Error("OTP_SERVICE_UNAVAILABLE"));
+      }
+    }, 100);
+  });
+}
+
 async function loadWidgetScript() {
   if (window.initSendOTP) return;
   if (!scriptReady) {
     scriptReady = new Promise<void>((resolve, reject) => {
       const existing = document.querySelector<HTMLScriptElement>('script[src="https://verify.msg91.com/otp-provider.js"]');
       if (existing) {
-        const waitForExisting = window.setInterval(() => {
-          if (!window.initSendOTP) return;
-          window.clearInterval(waitForExisting);
-          window.clearTimeout(existingTimeout);
-          resolve();
-        }, 100);
-        const existingTimeout = window.setTimeout(() => {
-          window.clearInterval(waitForExisting);
-          if (!window.initSendOTP) reject(new Error("OTP_SERVICE_UNAVAILABLE"));
-        }, 15_000);
+        void waitForProviderInitialiser(15_000).then(resolve, reject);
         return;
       }
 
@@ -62,8 +69,10 @@ async function loadWidgetScript() {
       script.async = true;
       script.onload = () => {
         window.clearTimeout(timer);
-        if (window.initSendOTP) resolve();
-        else reject(new Error("OTP_SERVICE_UNAVAILABLE"));
+        // MSG91's bootstrap loads a second provider script. Its own load event can
+        // fire before that script exposes initSendOTP, so wait for the documented
+        // global instead of treating the bootstrap load as provider readiness.
+        void waitForProviderInitialiser(15_000).then(resolve, reject);
       };
       script.onerror = () => {
         window.clearTimeout(timer);

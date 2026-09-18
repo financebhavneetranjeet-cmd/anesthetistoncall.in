@@ -16,7 +16,7 @@ const requiredFiles = [
 const contentChecks = [
   ["lib/auth/otp.ts", ["/^\\d{4}$/", "normalizeIndianMobileInput"]],
   ["components/auth/otp-verification.tsx", ["maxLength={4}", "sendMobileOtp", "verifyMobileOtp", "exchangeVerifiedMobile"]],
-  ["lib/auth/widget.ts", ["https://verify.msg91.com/otp-provider.js", "exposeMethods: true", "access-token", "/api/otp/widget"]],
+  ["lib/auth/widget.ts", ["https://verify.msg91.com/otp-provider.js", "exposeMethods: true", "access-token", "/api/otp/widget", "waitForProviderInitialiser", "script.onload"]],
   ["app/api/otp/widget/route.ts", ["MSG91_WIDGET_ID", "MSG91_WIDGET_TOKEN", "MSG91_AUTH_KEY", "verifyAccessToken", "identifier !== `91${mobile}`"]],
   ["app/login/login-form.tsx", ["purpose=\"login\"", "/register/choose-role", "redirectTo"]],
   ["app/register/choose-role/role-choice.tsx", ["hospital", "anesthetist", "surgeon"]],
