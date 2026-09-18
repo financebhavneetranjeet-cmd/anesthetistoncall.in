@@ -1,11 +1,13 @@
-import { env } from "cloudflare:workers";
+import { env, waitUntil } from "cloudflare:workers";
 import { z } from "zod";
 import { getSessionUser, isApprovedHospital, isVerifiedAnaesthetist, isVerifiedClinician } from "@/lib/server/session";
 import { jsonError, jsonOk } from "@/lib/server/http";
 import { auditCase } from "@/lib/server/case-audit";
 import { reliabilityFor } from "@/lib/server/ratings";
+import { sendCasePostedSmsForCase } from "@/lib/server/case-posted-sms";
 
 const caseSchema = z.object({
+  requestId: z.string().uuid().optional(),
   procedureName: z.string().trim().min(3).max(160), specialty: z.string().trim().min(2).max(100), location: z.string().trim().min(2).max(200), anaesthesiaType: z.string().trim().max(60).optional(), scheduledAt: z.string().datetime(),
   offeredFeeRupees: z.number().int().positive().max(1_000_000), urgency: z.enum(["routine", "urgent", "emergency"]), durationMinutes: z.number().int().min(15).max(1440), biddingEnabled: z.boolean().default(false),
   publicNotes: z.string().trim().max(1000).optional(), patientInitials: z.string().trim().max(12).optional(), patientAge: z.number().int().min(0).max(120).optional(), patientSex: z.enum(["female", "male", "other"]).optional(),
@@ -32,12 +34,22 @@ export async function POST(request: Request) {
   const parsed = caseSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return jsonError(parsed.error.issues[0]?.message ?? "Invalid case details.");
   if (new Date(parsed.data.scheduledAt).getTime() <= Date.now()) return jsonError("Scheduled time must be in the future.");
-  const caseId = crypto.randomUUID(); const d = parsed.data;
+  const caseId = parsed.data.requestId ?? crypto.randomUUID(); const d = parsed.data;
   await env.DB.batch([
-    env.DB.prepare("INSERT INTO cases (id, hospital_id, procedure_name, specialty, location, anaesthesia_type, scheduled_at, offered_fee_paise, urgency, duration_minutes, public_notes, bidding_enabled, status, approved_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', CURRENT_TIMESTAMP)").bind(caseId, user.hospitalId, d.procedureName, d.specialty, d.location, d.anaesthesiaType || "Not specified", d.scheduledAt, d.offeredFeeRupees * 100, d.urgency, d.durationMinutes, d.publicNotes ?? null, d.biddingEnabled ? 1 : 0),
-    env.DB.prepare("INSERT INTO case_private_details (id, case_id, patient_initials, patient_age, patient_sex, contact_phone, location_instructions, clinical_notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").bind(crypto.randomUUID(), caseId, d.patientInitials ?? null, d.patientAge ?? null, d.patientSex ?? null, d.contactPhone ?? null, d.locationInstructions ?? null, d.clinicalNotes ?? null),
-    env.DB.prepare("INSERT OR IGNORE INTO notifications (id, user_id, case_id, kind, title, body, dedupe_key) SELECT lower(hex(randomblob(16))), u.id, ?, 'case_open', 'New open case', ?, 'case_open:' || ? || ':' || u.id FROM users u JOIN clinician_profiles cp ON cp.user_id=u.id WHERE u.role='anesthetist' AND u.status='verified' AND cp.verification_status='verified'").bind(caseId, `${d.procedureName} at ${d.location} is open for responses.`, caseId),
+    env.DB.prepare("INSERT OR IGNORE INTO cases (id, hospital_id, posted_by_user_id, procedure_name, specialty, location, anaesthesia_type, scheduled_at, offered_fee_paise, urgency, duration_minutes, public_notes, bidding_enabled, status, approved_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', CURRENT_TIMESTAMP)").bind(caseId, user.hospitalId, user.id, d.procedureName, d.specialty, d.location, d.anaesthesiaType || "Not specified", d.scheduledAt, d.offeredFeeRupees * 100, d.urgency, d.durationMinutes, d.publicNotes ?? null, d.biddingEnabled ? 1 : 0),
+    env.DB.prepare("INSERT OR IGNORE INTO case_private_details (id, case_id, patient_initials, patient_age, patient_sex, contact_phone, location_instructions, clinical_notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").bind(caseId, caseId, d.patientInitials ?? null, d.patientAge ?? null, d.patientSex ?? null, d.contactPhone ?? null, d.locationInstructions ?? null, d.clinicalNotes ?? null),
+    env.DB.prepare(`INSERT OR IGNORE INTO notifications (id,user_id,case_id,kind,title,body,dedupe_key)
+      SELECT lower(hex(randomblob(16))),u.id,?,'case_open',CASE WHEN ? IN ('urgent','emergency') THEN 'Urgent anaesthesia case' ELSE 'New open case' END,?,'case_open:'||?||':'||u.id
+      FROM users u JOIN clinician_profiles cp ON cp.user_id=u.id
+      WHERE u.role='anesthetist' AND u.status='verified' AND COALESCE(u.account_status,'active')='active'
+      AND cp.verification_status='verified' AND lower(cp.city)=lower((SELECT city FROM hospitals WHERE id=?))
+      AND ((cp.availability_status='available' AND datetime(cp.available_until)>=datetime(?)) OR EXISTS (
+        SELECT 1 FROM availability_slots a WHERE a.clinician_user_id=u.id AND a.status IN ('available','tentative')
+        AND datetime(a.start_at)<=datetime(?) AND datetime(a.end_at)>=datetime(?,'+'||?||' minutes')))`).bind(caseId, d.urgency, `${d.procedureName} at ${d.location} is open for responses.`, caseId, user.hospitalId, d.scheduledAt, d.scheduledAt, d.scheduledAt, d.durationMinutes),
+    env.DB.prepare("INSERT OR IGNORE INTO notification_deliveries(id,notification_id,channel,status) SELECT 'in-app:'||id,id,'in_app','sent' FROM notifications WHERE case_id=? AND kind='case_open'").bind(caseId),
+    env.DB.prepare("INSERT OR IGNORE INTO notification_deliveries(id,notification_id,channel,status,error_code) SELECT 'sms:'||id,id,'sms','skipped','SMS_PENDING' FROM notifications WHERE case_id=? AND kind='case_open'").bind(caseId),
   ]);
   await auditCase(caseId,user.id,"case_posted",{postedFeePaise:d.offeredFeeRupees*100,estimatedDurationMinutes:d.durationMinutes,biddingEnabled:d.biddingEnabled});
+  waitUntil(sendCasePostedSmsForCase(caseId));
   return jsonOk({ case: { id: caseId, status: "open" } }, 201);
 }

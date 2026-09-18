@@ -1,12 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
 export function NewCaseForm() {
   const router = useRouter();
   const [message, setMessage] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const requestId = useRef<string | null>(null);
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -16,7 +17,9 @@ export function NewCaseForm() {
     const fee = String(form.get("fee") ?? "").trim();
     const age = String(form.get("patientAge") ?? "").trim();
     const duration = String(form.get("duration") ?? "").trim();
+    requestId.current ??= crypto.randomUUID();
     const body = {
+      requestId: requestId.current,
       procedureName: form.get("procedureName"), specialty: form.get("specialty"), location: form.get("location"),
       anaesthesiaType: form.get("anaesthesiaType") || undefined,
       scheduledAt: new Date(`${String(form.get("caseDate"))}T${String(form.get("reportingTime"))}`).toISOString(),

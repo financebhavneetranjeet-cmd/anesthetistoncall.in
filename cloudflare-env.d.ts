@@ -14,5 +14,7 @@ declare namespace Cloudflare {
     ADMIN_MOBILES?: string;
     MSG91_HOSPITAL_APPROVAL_TEMPLATE_ID?: string;
     MSG91_HOSPITAL_APPROVAL_VARIABLES?: string;
+    MSG91_CASE_POSTED_TEMPLATE_ID?: string;
+    MSG91_CASE_POSTED_VARIABLES?: string;
   }
 }
