@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import Link from "@/components/native-link";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Activity,
   BriefcaseMedical,
@@ -17,6 +18,8 @@ type Stats = {
   assignedCases: number;
   completedCases: number;
 };
+type RoleCounts = { hospitals: number; anesthetists: number; surgeons: number };
+type UserRole = "hospital" | "anesthetist" | "surgeon";
 type User = {
   id: string;
   fullName: string;
@@ -59,6 +62,7 @@ type AccessAudit = { id: string; userId: string; userName: string; action: strin
 export function AdminControlCentre() {
   const [data, setData] = useState<{
     stats: Stats;
+    roleCounts: RoleCounts;
     users: User[];
     cases: Case[];
     deliveries: Delivery[];
@@ -66,7 +70,7 @@ export function AdminControlCentre() {
     accessAudit: AccessAudit[];
   } | null>(null);
   const [q, setQ] = useState("");
-  const [role, setRole] = useState("all");
+  const [userRole, setUserRole] = useState<UserRole>("hospital");
   const [verificationStatus, setVerificationStatus] = useState("all");
   const [accountStatus, setAccountStatus] = useState("all");
   const [caseStatus, setCaseStatus] = useState("all");
@@ -76,10 +80,11 @@ export function AdminControlCentre() {
   const [reason, setReason] = useState("");
   const [suspensionHours, setSuspensionHours] = useState("24");
   const load = useCallback(async () => {
-    const p = new URLSearchParams({ q, role, verificationStatus, accountStatus, caseStatus });
+    const p = new URLSearchParams({ q, role: userRole, verificationStatus, accountStatus, caseStatus });
     const r = await fetch(`/api/admin/control?${p}`);
     const j = (await r.json()) as {
       stats: Stats;
+      roleCounts: RoleCounts;
       users: User[];
       cases: Case[];
       deliveries: Delivery[];
@@ -89,7 +94,7 @@ export function AdminControlCentre() {
     };
     if (r.ok) setData(j);
     else setMsg(j.error?.message ?? "Unable to load dashboard.");
-  }, [q, role, verificationStatus, accountStatus, caseStatus]);
+  }, [q, userRole, verificationStatus, accountStatus, caseStatus]);
   useEffect(() => {
     const timer = setTimeout(() => void load(), 250);
     return () => clearTimeout(timer);
@@ -181,26 +186,16 @@ export function AdminControlCentre() {
           )}
         </section>
         <section className="mt-6 rounded-2xl border bg-white p-4">
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-[1fr_170px_180px_170px_180px]">
+          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-[1fr_180px_170px_180px]">
             <label className="flex items-center gap-2 rounded-xl border px-3">
               <Search className="size-4 text-slate-400" />
               <input
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
-                placeholder="Search name, mobile, hospital or case"
+                placeholder={tab === "users" ? `Search ${userRole}s by name, mobile or email` : "Search hospital or case"}
                 className="min-w-0 flex-1 py-3 outline-none"
               />
             </label>
-            <select
-              value={role}
-              onChange={(e) => setRole(e.target.value)}
-              className="rounded-xl border p-3"
-            >
-              <option value="all">All roles</option>
-              <option value="hospital">Hospitals</option>
-              <option value="anesthetist">Anesthetists</option>
-              <option value="surgeon">Surgeons</option>
-            </select>
             <select value={verificationStatus} onChange={(e) => setVerificationStatus(e.target.value)} className="rounded-xl border p-3">
               <option value="all">All verification</option><option value="verified">Verified</option><option value="pending">Pending</option><option value="rejected">Rejected</option>
             </select>
@@ -239,12 +234,19 @@ export function AdminControlCentre() {
             </button>
           ))}
         </nav>
+        {tab === "users" && data ? <Tabs value={userRole} onValueChange={(value) => setUserRole(value as UserRole)} className="mt-4">
+          <TabsList aria-label="User role groups" className="h-auto w-full justify-start gap-1 overflow-x-auto rounded-xl border bg-white p-1.5 sm:w-fit">
+            <TabsTrigger value="hospital" className="min-h-10 px-3 sm:px-4">Hospitals ({Number(data.roleCounts.hospitals ?? 0)})</TabsTrigger>
+            <TabsTrigger value="anesthetist" className="min-h-10 px-3 sm:px-4">Anaesthetists ({Number(data.roleCounts.anesthetists ?? 0)})</TabsTrigger>
+            <TabsTrigger value="surgeon" className="min-h-10 px-3 sm:px-4">Surgeons ({Number(data.roleCounts.surgeons ?? 0)})</TabsTrigger>
+          </TabsList>
+        </Tabs> : null}
         <section className="overflow-hidden rounded-2xl border bg-white">
           {!data ? (
             <p className="p-6 sm:p-8">Loading…</p>
           ) : tab === "users" ? (
             <div>
-              {data.users.map((u) => (
+              {data.users.filter((u) => u.role === userRole).map((u) => (
                 <article
                   key={u.id}
                   className="grid min-w-0 gap-3 border-b p-4 last:border-0 sm:flex sm:flex-wrap sm:items-center sm:justify-between sm:gap-4"
@@ -261,6 +263,7 @@ export function AdminControlCentre() {
                   </div>}
                 </article>
               ))}
+              {data.users.filter((u) => u.role === userRole).length === 0 ? <p className="p-8 text-center text-slate-500">No {userRole === "hospital" ? "hospitals" : `${userRole}s`} match the current search and filters.</p> : null}
             </div>
           ) : tab === "cases" ? (
             <div>
