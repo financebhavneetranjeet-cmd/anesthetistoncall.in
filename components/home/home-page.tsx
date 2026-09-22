@@ -25,8 +25,6 @@ export function HomePage({ account, chatgptName }: { account: Account | null; ch
 
   const primaryHref = account && !account.verified
     ? "/account/pending"
-    : account?.role === "admin"
-    ? "/admin"
     : account?.role === "hospital"
       ? "/cases/new"
       : account
@@ -34,8 +32,6 @@ export function HomePage({ account, chatgptName }: { account: Account | null; ch
         : "/login";
   const primaryLabel = account && !account.verified
     ? "View verification status"
-    : account?.role === "admin"
-    ? "Open admin panel"
     : account?.role === "hospital"
       ? "Post a hospital case"
       : account
@@ -50,6 +46,11 @@ export function HomePage({ account, chatgptName }: { account: Account | null; ch
     <section id="how-it-works" className="mx-auto grid max-w-6xl gap-5 px-3 sm:px-6 lg:grid-cols-[1.45fr_.75fr]"><div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7"><p className="text-sm font-semibold text-blue-700">One clear workflow</p><h2 className="mt-1 font-serif text-2xl font-semibold sm:text-3xl">From case post to confirmed assignment</h2><div className="mt-6 grid gap-4 sm:mt-7 sm:grid-cols-2"><WorkflowStep number="1" icon={<Hospital />} title="Hospital posts the case" copy="Procedure, time, anaesthesia type and offered fee are submitted without public patient identifiers." /><WorkflowStep number="2" icon={<ShieldCheck />} title="Admin checks it" copy="Only approved cases reach the verified clinical network." /><WorkflowStep number="3" icon={<BellRing />} title="Clinicians respond" copy="Verified anaesthetists or surgeons can submit availability and an optional fee." /><WorkflowStep number="4" icon={<LockKeyhole />} title="Hospital assigns one" copy="The selected clinician accepts; only then are private coordination details shared." /></div><div className="mt-7 grid gap-3 sm:flex sm:flex-wrap"><Button asChild className="w-full rounded-xl bg-blue-700 hover:bg-blue-800 sm:w-auto"><Link href="/cases">Open case board</Link></Button><Button asChild variant="outline" className="w-full rounded-xl sm:w-auto"><Link href="/availability">Set availability</Link></Button><Button asChild variant="outline" className="w-full rounded-xl sm:w-auto"><Link href="/members">Registered members</Link></Button></div></div>
       <aside className="space-y-5"><div className="rounded-3xl border border-emerald-200 bg-emerald-50 p-6"><div className="flex items-center justify-between"><h2 className="font-serif text-xl font-semibold">Verified by role</h2><ShieldCheck className="text-emerald-700" /></div><TrustItem icon={<UserRoundCheck />} title="Anaesthetists & surgeons" copy="Medical registration, qualification and admin approval" /><TrustItem icon={<Building2 />} title="Hospitals" copy="Authorised mobile, hospital details and admin approval" /></div><div className="rounded-3xl border border-slate-200 bg-white p-6"><h2 className="font-serif text-xl font-semibold">Patient privacy</h2><p className="mt-3 text-sm leading-6 text-slate-600">Public case cards exclude patient-identifying information. Private clinical and contact details are available only to the hospital and the assigned clinician.</p><div className="mt-5 flex items-center gap-2 text-sm font-semibold text-blue-800"><CheckCircle2 className="size-5 text-emerald-600" /> Secure, role-based access</div></div></aside>
     </section>
+    <footer className="mx-auto mt-8 flex max-w-6xl justify-end border-t border-slate-200 px-3 pt-4 sm:mt-10 sm:px-6">
+      <Link href="/admin" className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-500 transition hover:bg-slate-200/70 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2" aria-label="Open Admin Panel">
+        <LockKeyhole className="size-3.5" aria-hidden="true" /> Admin
+      </Link>
+    </footer>
     <MobileNav primaryHref={primaryHref} /><JoinDialog open={joinOpen} onOpenChange={setJoinOpen} />
   </main>;
 }
