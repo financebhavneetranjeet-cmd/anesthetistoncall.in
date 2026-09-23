@@ -198,8 +198,8 @@ export function OtpVerification({
           aria-invalid={Boolean(error)}
           containerClassName="mt-2 w-full justify-center gap-0"
         >
-          <InputOTPGroup>
-            {[0, 1, 2, 3].map((index) => <InputOTPSlot key={index} index={index} className="h-12 w-12 bg-white text-lg" />)}
+          <InputOTPGroup className="gap-2">
+            {[0, 1, 2, 3].map((index) => <InputOTPSlot key={index} index={index} className="h-12 w-12 rounded-xl border-2 border-slate-400 bg-white text-lg font-semibold shadow-sm data-[active=true]:border-blue-700 data-[active=true]:ring-blue-200" />)}
           </InputOTPGroup>
         </InputOTP>
         <p className={`mt-2 text-center text-sm font-medium ${expired ? "text-red-700" : "text-slate-600"}`}>
