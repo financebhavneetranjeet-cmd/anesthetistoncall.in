@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "@/components/native-link";
+import { CaseResponderMap } from "./case-responder-map";
 
 type CaseItem = {
   id: string;
@@ -31,9 +32,16 @@ type ResponseItem = {
   status: string;
   clinicianName: string;
   qualification: string;
+  verificationStatus: string;
+  createdAt: string;
+  distanceMetres: number | null;
+  etaMinutes: number | null;
+  latitude: string | null;
+  longitude: string | null;
   match?: { score:number; reasons:string[]; dataState:string };
   reliability?: { score:number;rating:number;ratingCount:number;completedCases:number;arrivalPerformance:string };
 };
+type ResponseMap={hospital:{name:string;latitude:number;longitude:number}};
 
 export function CasesDashboard({
   role,
@@ -48,6 +56,8 @@ export function CasesDashboard({
   const [responses, setResponses] = useState<Record<string, ResponseItem[]>>(
     {},
   );
+  const [responseMaps,setResponseMaps]=useState<Record<string,ResponseMap|null>>({});
+  const [selectedMapResponder,setSelectedMapResponder]=useState<Record<string,string|null>>({});
   const [message, setMessage] = useState("");
   const load = useCallback(async () => {
     const response = await fetch("/api/cases");
@@ -74,11 +84,21 @@ export function CasesDashboard({
       response.ok ? success : (result.error?.message ?? "Action failed."),
     );
     if (response.ok) void load();
+    return response.ok;
   }
   async function showResponses(id: string) {
     const response = await fetch(`/api/cases/${id}/bids`);
-    const result = (await response.json()) as { bids: ResponseItem[] };
-    if (response.ok) setResponses((value) => ({ ...value, [id]: result.bids }));
+    const result = (await response.json()) as { bids: ResponseItem[];map:ResponseMap|null };
+    if (response.ok){setResponses((value) => ({ ...value, [id]: result.bids }));setResponseMaps(value=>({...value,[id]:result.map}))}
+  }
+  async function respondToCase(id:string,proposedFeeRupees?:number){
+    const location=await new Promise<{latitude?:number;longitude?:number}>(resolve=>{if(!navigator.geolocation)return resolve({});navigator.geolocation.getCurrentPosition(position=>resolve({latitude:position.coords.latitude,longitude:position.coords.longitude}),()=>resolve({}),{enableHighAccuracy:false,timeout:7000,maximumAge:60_000})});
+    await act(`/api/cases/${id}/bids`,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({proposedFeeRupees,...location})},proposedFeeRupees?"Availability, location and fee bid submitted.":"Hospital notified that you’re available.");
+  }
+  async function selectAnaesthetist(caseId:string,response:ResponseItem){
+    if(!confirm(`Select ${response.clinicianName} for this case? The other responses will be closed.`))return;
+    const selected=await act(`/api/cases/${caseId}/assign`,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({bidId:response.id})},"Offer sent. Waiting for anaesthetist acceptance.");
+    if(selected){setResponses(value=>{const next={...value};delete next[caseId];return next});setResponseMaps(value=>{const next={...value};delete next[caseId];return next})}
   }
 
   return (
@@ -219,17 +239,7 @@ export function CasesDashboard({
                     </p>
                   ) : (
                     <button
-                      onClick={() =>
-                        void act(
-                          `/api/cases/${item.id}/bids`,
-                          {
-                            method: "POST",
-                            headers: { "content-type": "application/json" },
-                            body: "{}",
-                          },
-                          "Hospital notified that you’re available.",
-                        )
-                      }
+                      onClick={() => void respondToCase(item.id)}
                       className="min-h-12 w-full rounded-xl bg-emerald-700 px-4 py-2 font-semibold text-white sm:w-auto"
                     >
                       I’m Available
@@ -243,15 +253,7 @@ export function CasesDashboard({
                         const fee = Number(
                           new FormData(event.currentTarget).get("fee"),
                         );
-                        void act(
-                          `/api/cases/${item.id}/bids`,
-                          {
-                            method: "POST",
-                            headers: { "content-type": "application/json" },
-                            body: JSON.stringify({ proposedFeeRupees: fee }),
-                          },
-                          "Availability and fee bid submitted.",
-                        );
+                        void respondToCase(item.id,fee);
                       }}
                     >
                       <input
@@ -297,6 +299,7 @@ export function CasesDashboard({
                   {item.responseCount === 1 ? "" : "s"}
                 </button>
               )}
+              {role === "hospital"&&responses[item.id]&&<section className="mt-5 border-t pt-5"><div className="mb-4"><p className="text-xs font-bold uppercase tracking-wider text-blue-700">Available Anaesthetists</p><h3 className="mt-1 text-xl font-bold">Choose a responder</h3></div>{responseMaps[item.id]&&responses[item.id].some(response=>response.status==="available"&&response.latitude&&response.longitude)?<CaseResponderMap hospital={responseMaps[item.id]!.hospital} responders={responses[item.id].filter(response=>response.status==="available"&&response.latitude&&response.longitude).map(response=>({id:response.id,name:response.clinicianName,latitude:Number(response.latitude),longitude:Number(response.longitude)}))} selectedId={selectedMapResponder[item.id]??null}/>:<p className="mb-4 rounded-xl bg-slate-50 p-3 text-sm text-slate-600">Responder locations will appear here when anaesthetists share location with their response.</p>}</section>}
               {responses[item.id]
                 ?.filter((response) => response.status === "available")
                 .map((response) => (
@@ -304,30 +307,21 @@ export function CasesDashboard({
                     key={response.id}
                     className="mt-3 grid min-w-0 gap-3 rounded-xl bg-slate-50 p-3 sm:flex sm:flex-wrap sm:items-center sm:justify-between"
                   >
-                    <span className="break-words">
+                    <span className="min-w-0 break-words">
                       <b>{response.clinicianName}</b> · {response.qualification}
-                      {response.proposedFeePaise
+                      <span className="mt-1 block text-sm text-slate-600">Verification: <b className="capitalize text-emerald-700">{response.verificationStatus}</b> · Distance: <b>{response.distanceMetres!=null?`${(response.distanceMetres/1000).toFixed(1)} km`:"Not shared"}</b>{response.etaMinutes?` · ETA ${response.etaMinutes} min`:""} · Responded {responseTime(response.createdAt)}</span>
+                      {Boolean(item.biddingEnabled)&&response.proposedFeePaise
                         ? ` · ₹${(response.proposedFeePaise / 100).toLocaleString("en-IN")}`
-                        : " · Available"}
+                        : ""}
                       {response.match && <span className="mt-1 block text-sm text-blue-700"><b>Recommended Match — {response.match.score}/100</b> · {response.match.reasons.join(" • ")}</span>}
                       {response.reliability && <span className="mt-1 block text-sm text-slate-600">⭐ {response.reliability.ratingCount?response.reliability.rating:'New'} · Reliability <b>{response.reliability.score}/100</b> · {response.reliability.completedCases} completed · Arrival {response.reliability.arrivalPerformance}</span>}
                     </span>
-                    <button
-                      onClick={() =>
-                        void act(
-                          `/api/cases/${item.id}/assign`,
-                          {
-                            method: "POST",
-                            headers: { "content-type": "application/json" },
-                            body: JSON.stringify({ bidId: response.id }),
-                          },
-                          "Offer sent. Waiting for anaesthetist acceptance.",
-                        )
-                      }
+                    <div className="grid gap-2 sm:flex"><button disabled={!response.latitude||!response.longitude} onClick={()=>setSelectedMapResponder(value=>({...value,[item.id]:response.id}))} className="min-h-11 w-full rounded-lg border border-blue-300 px-3 py-2 font-semibold text-blue-800 disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto">View on Map</button><button
+                      onClick={() => void selectAnaesthetist(item.id,response)}
                       className="min-h-11 w-full rounded-lg bg-blue-700 px-3 py-2 text-white sm:w-auto"
                     >
-                      Select anaesthetist
-                    </button>
+                      Select Anaesthetist
+                    </button></div>
                   </div>
                 ))}
               {role === "anesthetist" &&
@@ -413,3 +407,4 @@ function statusLabel(status: string) {
         ? "Completed"
         : "Open";
 }
+function responseTime(createdAt:string){const seconds=Math.max(0,Math.round((Date.now()-new Date(createdAt).getTime())/1000));if(seconds<60)return `${seconds}s ago`;const minutes=Math.floor(seconds/60);if(minutes<60)return `${minutes} min ago`;const hours=Math.floor(minutes/60);return `${hours} hr ago`;}

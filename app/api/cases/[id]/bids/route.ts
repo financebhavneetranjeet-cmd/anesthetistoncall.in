@@ -11,9 +11,14 @@ import { notifyUser } from "@/lib/server/notifications";
 import { auditCase } from "@/lib/server/case-audit";
 import { scoreMatch } from "@/lib/server/performance";
 import { reliabilityFor } from "@/lib/server/ratings";
+import { distanceBetween, getTrafficRoute } from "@/lib/server/google-routes";
 const bidSchema = z.object({
   proposedFeeRupees: z.number().int().positive().max(1_000_000).optional(),
   message: z.string().trim().max(300).optional(),
+  latitude: z.number().min(-90).max(90).optional(),
+  longitude: z.number().min(-180).max(180).optional(),
+}).refine((value) => (value.latitude == null) === (value.longitude == null), {
+  message: "Share both latitude and longitude, or neither.",
 });
 export async function GET(
   _: Request,
@@ -24,17 +29,21 @@ export async function GET(
   if (!user || (!isApprovedHospital(user) && !(isVerifiedClinician(user)&&user.role==="surgeon"))) return jsonError("Authorized case poster access required.",403);
   const { id } = await params;
   const owns = await env.DB.prepare(
-    "SELECT id,is_emergency AS isEmergency,offered_fee_paise AS offeredFeePaise FROM cases WHERE id = ? AND (hospital_id = ? OR posted_by_user_id=?)",
+    "SELECT c.id,c.hospital_id AS hospitalId,c.posted_by_user_id AS postedByUserId,c.is_emergency AS isEmergency,c.offered_fee_paise AS offeredFeePaise,h.owner_user_id AS hospitalOwnerUserId,h.name AS hospitalName,h.latitude AS hospitalLatitude,h.longitude AS hospitalLongitude FROM cases c JOIN hospitals h ON h.id=c.hospital_id WHERE c.id = ? AND (c.hospital_id = ? OR c.posted_by_user_id=?)",
   )
     .bind(id, user.hospitalId,user.id)
     .first<any>();
   if (!owns) return jsonError("Case not found.", 404);
+  const canViewResponderMap = user.role === "hospital" && owns.hospitalId === user.hospitalId && owns.hospitalOwnerUserId === user.id;
   const result = await env.DB.prepare(
-    "SELECT r.id,r.clinician_user_id AS clinicianId,r.proposed_fee_paise AS proposedFeePaise,r.message,r.status,r.created_at AS createdAt,r.eta_minutes AS etaMinutes,u.full_name AS clinicianName,u.role,cp.qualification FROM case_responses r JOIN users u ON u.id=r.clinician_user_id JOIN clinician_profiles cp ON cp.user_id=u.id WHERE r.case_id=? ORDER BY r.created_at ASC",
+    "SELECT r.id,r.clinician_user_id AS clinicianId,r.proposed_fee_paise AS proposedFeePaise,r.message,r.status,r.created_at AS createdAt,r.distance_metres AS distanceMetres,r.eta_minutes AS etaMinutes,u.full_name AS clinicianName,u.role,cp.qualification,cp.verification_status AS verificationStatus,CASE WHEN ?=1 AND r.status='available' THEN r.response_latitude ELSE NULL END AS latitude,CASE WHEN ?=1 AND r.status='available' THEN r.response_longitude ELSE NULL END AS longitude FROM case_responses r JOIN users u ON u.id=r.clinician_user_id JOIN clinician_profiles cp ON cp.user_id=u.id WHERE r.case_id=? ORDER BY r.created_at ASC",
   )
-    .bind(id)
+    .bind(canViewResponderMap ? 1 : 0, canViewResponderMap ? 1 : 0, id)
     .all();
-  const bids=await Promise.all((result.results as any[]).map(async r=>({...r,match:await scoreMatch({clinicianId:r.clinicianId,isEmergency:Boolean(owns.isEmergency),available:r.status==="available",etaMinutes:r.etaMinutes??null,offeredFeePaise:owns.offeredFeePaise,bidFeePaise:r.proposedFeePaise}),reliability:await reliabilityFor(r.clinicianId)})));return jsonOk({bids});
+  const bids=await Promise.all((result.results as any[]).map(async r=>({...r,match:await scoreMatch({clinicianId:r.clinicianId,isEmergency:Boolean(owns.isEmergency),available:r.status==="available",etaMinutes:r.etaMinutes??null,offeredFeePaise:owns.offeredFeePaise,bidFeePaise:r.proposedFeePaise}),reliability:await reliabilityFor(r.clinicianId)})));
+  const hospitalLatitude=Number(owns.hospitalLatitude),hospitalLongitude=Number(owns.hospitalLongitude);
+  const map=canViewResponderMap&&Number.isFinite(hospitalLatitude)&&Number.isFinite(hospitalLongitude)?{hospital:{name:owns.hospitalName,latitude:hospitalLatitude,longitude:hospitalLongitude}}:null;
+  return jsonOk({bids,map});
 }
 export async function POST(
   request: Request,
@@ -49,10 +58,10 @@ export async function POST(
     return jsonError(parsed.error.issues[0]?.message ?? "Invalid bid.");
   const { id } = await params;
   const open = await env.DB.prepare(
-    "SELECT id, hospital_id AS hospitalId, bidding_enabled AS biddingEnabled FROM cases WHERE id = ? AND status = 'open'",
+    "SELECT c.id,c.hospital_id AS hospitalId,c.bidding_enabled AS biddingEnabled,h.latitude AS hospitalLatitude,h.longitude AS hospitalLongitude FROM cases c JOIN hospitals h ON h.id=c.hospital_id WHERE c.id = ? AND c.status = 'open'",
   )
     .bind(id)
-    .first<{ id: string; hospitalId: string; biddingEnabled: number }>();
+    .first<{ id: string; hospitalId: string; biddingEnabled: number; hospitalLatitude:string|null; hospitalLongitude:string|null }>();
   if (!open) return jsonError("This case is not open for responses.", 409);
   if (parsed.data.proposedFeeRupees && !open.biddingEnabled)
     return jsonError(
@@ -60,8 +69,17 @@ export async function POST(
       409,
       "BIDDING_DISABLED",
     );
+  const hospitalLatitude=Number(open.hospitalLatitude),hospitalLongitude=Number(open.hospitalLongitude);
+  const hasLocation=parsed.data.latitude!=null&&parsed.data.longitude!=null;
+  let distanceMetres:number|null=null,etaMinutes:number|null=null;
+  if(hasLocation&&Number.isFinite(hospitalLatitude)&&Number.isFinite(hospitalLongitude)){
+    const origin={latitude:parsed.data.latitude!,longitude:parsed.data.longitude!},destination={latitude:hospitalLatitude,longitude:hospitalLongitude};
+    distanceMetres=Math.round(distanceBetween(origin,destination));
+    const route=await getTrafficRoute(origin,destination).catch(()=>null);
+    if(route){distanceMetres=route.distanceMetres||distanceMetres;etaMinutes=Math.max(1,Math.round(route.durationSeconds/60));}
+  }
   await env.DB.prepare(
-    "INSERT INTO case_responses (id, case_id, clinician_user_id, proposed_fee_paise, message, status) VALUES (?, ?, ?, ?, ?, 'available') ON CONFLICT(case_id, clinician_user_id) DO UPDATE SET proposed_fee_paise = COALESCE(excluded.proposed_fee_paise, case_responses.proposed_fee_paise), message = excluded.message, status = 'available', updated_at = CURRENT_TIMESTAMP",
+    "INSERT INTO case_responses (id, case_id, clinician_user_id, proposed_fee_paise, message, status, distance_metres, eta_minutes, response_latitude, response_longitude, location_captured_at) VALUES (?, ?, ?, ?, ?, 'available', ?, ?, ?, ?, CASE WHEN ? IS NULL THEN NULL ELSE CURRENT_TIMESTAMP END) ON CONFLICT(case_id, clinician_user_id) DO UPDATE SET proposed_fee_paise = COALESCE(excluded.proposed_fee_paise, case_responses.proposed_fee_paise), message = excluded.message, status = 'available', distance_metres=COALESCE(excluded.distance_metres,case_responses.distance_metres),eta_minutes=COALESCE(excluded.eta_minutes,case_responses.eta_minutes),response_latitude=COALESCE(excluded.response_latitude,case_responses.response_latitude),response_longitude=COALESCE(excluded.response_longitude,case_responses.response_longitude),location_captured_at=COALESCE(excluded.location_captured_at,case_responses.location_captured_at),updated_at = CURRENT_TIMESTAMP",
   )
     .bind(
       crypto.randomUUID(),
@@ -71,6 +89,11 @@ export async function POST(
         ? parsed.data.proposedFeeRupees * 100
         : null,
       parsed.data.message ?? null,
+      distanceMetres,
+      etaMinutes,
+      hasLocation?String(parsed.data.latitude):null,
+      hasLocation?String(parsed.data.longitude):null,
+      hasLocation?String(parsed.data.latitude):null,
     )
     .run();
   const owner = await env.DB.prepare(
@@ -94,6 +117,7 @@ export async function POST(
     proposedFeePaise: parsed.data.proposedFeeRupees
       ? parsed.data.proposedFeeRupees * 100
       : null,
+    locationShared: hasLocation,
   });
   return jsonOk(
     {

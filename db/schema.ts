@@ -88,7 +88,7 @@ export const caseResponses = sqliteTable("case_responses", {
   id: text("id").primaryKey(), caseId: text("case_id").notNull().references(() => cases.id), clinicianUserId: text("clinician_user_id").notNull().references(() => users.id),
   proposedFeePaise: integer("proposed_fee_paise"), status: text("status", { enum: ["available", "selected", "accepted", "declined", "withdrawn"] }).notNull().default("available"), message: text("message"),
   responseType: text("response_type", { enum: ["accept_offer", "bid", "decline"] }), offerVersion: integer("offer_version").notNull().default(1),
-  distanceMetres: integer("distance_metres"), etaMinutes: integer("eta_minutes"), locationCapturedAt: text("location_captured_at"),
+  distanceMetres: integer("distance_metres"), etaMinutes: integer("eta_minutes"), responseLatitude: text("response_latitude"), responseLongitude: text("response_longitude"), locationCapturedAt: text("location_captured_at"),
   updatedAt: text("updated_at").notNull().default(sql`CURRENT_TIMESTAMP`),
   createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
 }, (table) => [uniqueIndex("case_response_unique").on(table.caseId, table.clinicianUserId)]);
