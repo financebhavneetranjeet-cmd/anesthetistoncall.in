@@ -52,6 +52,12 @@ export function HomePage({ account, chatgptName, initialAvailabilityCount }: { a
     const timer = window.setInterval(() => void loadAvailability(), 5000);
     return () => window.clearInterval(timer);
   }, [account?.verified, loadAvailability]);
+  useEffect(() => {
+    if (!account?.verified || availability.anaesthetists.length === 0) return;
+    const nextExpiry = Math.min(...availability.anaesthetists.map((item) => new Date(item.availableUntil).getTime()));
+    const timer = window.setTimeout(() => void loadAvailability(), Math.max(0, nextExpiry - Date.now() + 50));
+    return () => window.clearTimeout(timer);
+  }, [account?.verified, availability.anaesthetists, loadAvailability]);
 
   const mobileActionHref = account && !account.verified
     ? "/account/pending"
