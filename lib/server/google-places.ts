@@ -46,7 +46,7 @@ export async function fetchGooglePlaces(input: string | URL, init: RequestInit =
   return response;
 }
 
-const allowedMedicalTypes = new Set(["hospital", "medical_clinic", "doctor"]);
+const allowedMedicalTypes = new Set(["hospital", "medical_clinic", "medical_lab", "doctor"]);
 
 function component(place: GooglePlace, ...types: string[]) {
   return place.addressComponents?.find((part) => types.some((type) => part.types?.includes(type)));
@@ -61,9 +61,9 @@ export function verifyAmritsarHospital(place: GooglePlace): VerifiedHospitalPlac
   const longitude = place.location?.longitude;
   const isMedical = allowedMedicalTypes.has(place.primaryType ?? "") || place.types?.some((type) => allowedMedicalTypes.has(type));
   const isAmritsar = /\bamritsar\b/i.test(city) || /\bamritsar\b/i.test(district);
-  if (!isMedical) throw new GooglePlacesError("Please select a hospital or clinic from Google Maps.", 422, "NOT_A_HOSPITAL");
+  if (!isMedical) throw new GooglePlacesError("Please select a hospital, diagnostic center, or clinic from Google Maps.", 422, "NOT_A_MEDICAL_FACILITY");
   if (!isAmritsar || !/^punjab$/i.test(state) || country.toUpperCase() !== "IN") {
-    throw new GooglePlacesError("For the current launch, only hospitals and clinics in Amritsar, Punjab can register.", 422, "OUTSIDE_AMRITSAR");
+    throw new GooglePlacesError("For the current launch, only hospitals, diagnostic centers, and clinics in Amritsar, Punjab can register.", 422, "OUTSIDE_AMRITSAR");
   }
   if (!place.id || !place.displayName?.text || !place.formattedAddress || typeof latitude !== "number" || typeof longitude !== "number" || !place.googleMapsUri) {
     throw new GooglePlacesError("Google Maps did not return complete details for this location. Please select another listing.", 422, "INCOMPLETE_PLACE");

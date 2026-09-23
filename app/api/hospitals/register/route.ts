@@ -10,6 +10,7 @@ const registrationSchema = z.object({
   fullName: z.string().trim().min(2).max(100),
   mobile: mobileSchema,
   email: z.string().trim().email().optional().or(z.literal("")),
+  facilityType: z.enum(["hospital", "diagnostic_center"]).default("hospital"),
   hospitalName: z.string().trim().min(2).max(140),
   address: z.string().trim().min(5).max(300),
   city: z.literal("Amritsar"),
@@ -110,11 +111,12 @@ export async function POST(request: Request) {
       "INSERT INTO users (id, mobile, email, full_name, role, status) VALUES (?, ?, ?, ?, 'hospital', 'pending')",
     ).bind(userId, data.mobile, data.email || null, data.fullName),
     env.DB.prepare(
-      "INSERT INTO hospitals (id, owner_user_id, name, address, city, google_place_id, latitude, longitude, google_maps_url, approval_status) VALUES (?, ?, ?, ?, 'Amritsar', ?, ?, ?, ?, 'pending')",
+      "INSERT INTO hospitals (id, owner_user_id, name, facility_type, address, city, google_place_id, latitude, longitude, google_maps_url, approval_status) VALUES (?, ?, ?, ?, ?, 'Amritsar', ?, ?, ?, ?, 'pending')",
     ).bind(
       hospitalId,
       userId,
       data.hospitalName,
+      data.facilityType,
       data.address,
       data.googlePlaceId,
       String(data.latitude),

@@ -28,6 +28,7 @@ type Place = PlaceSuggestion & {
   googleMapsUri?: string;
 };
 type Step = "details" | "review" | "pending";
+type FacilityType = "hospital" | "diagnostic_center";
 async function api<T>(url: string, options?: RequestInit): Promise<T> {
   let response: Response;
   try {
@@ -54,6 +55,7 @@ export function HospitalRegistrationForm() {
   const [error, setError] = useState<string | null>(null);
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
+  const [facilityType, setFacilityType] = useState<FacilityType>("hospital");
   const [mobile, setMobile] = useState("");
   const [query, setQuery] = useState("");
   const [suggestions, setSuggestions] = useState<PlaceSuggestion[]>([]);
@@ -61,6 +63,7 @@ export function HospitalRegistrationForm() {
   const [mapsMessage, setMapsMessage] = useState<string | null>(null);
   const [challengeId, setChallengeId] = useState<string | null>(null);
   const [searching, setSearching] = useState(false);
+  const facilityLabel = facilityType === "diagnostic_center" ? "Diagnostic Center" : "Hospital";
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -68,6 +71,7 @@ export function HospitalRegistrationForm() {
       if (!handoff || handoff.role !== "hospital") return;
       setChallengeId(handoff.challengeId);
       setMobile(handoff.mobile);
+      setFacilityType(handoff.facilityType ?? "hospital");
     }, 0);
     return () => window.clearTimeout(timer);
   }, []);
@@ -89,7 +93,7 @@ export function HospitalRegistrationForm() {
         setMapsMessage(
           result.suggestions.length
             ? null
-            : "No Amritsar hospitals found. Try the full hospital or clinic name.",
+            : "No matching Amritsar medical facilities found. Try the full name.",
         );
       } catch (cause) {
         if ((cause as Error).name !== "AbortError") {
@@ -138,6 +142,7 @@ export function HospitalRegistrationForm() {
           fullName,
           email,
           mobile,
+          facilityType,
           hospitalName: place.name,
           address: place.address,
           city: "Amritsar",
@@ -177,10 +182,10 @@ export function HospitalRegistrationForm() {
               </span>
               <div className="min-w-0">
                 <p className="text-xs font-semibold uppercase tracking-[.1em] text-cyan-200 sm:text-sm sm:tracking-[.12em]">
-                  Hospital onboarding
+                  Medical facility onboarding
                 </p>
                 <h1 className="font-serif text-2xl font-semibold sm:text-3xl">
-                  Register your hospital
+                  Register your {facilityLabel.toLowerCase()}
                 </h1>
               </div>
             </div>
@@ -229,12 +234,19 @@ export function HospitalRegistrationForm() {
                     />
                   </Field>
                 </div>
+                <fieldset className="border-t border-slate-200 pt-6">
+                  <legend className="text-xl font-semibold">Facility type</legend>
+                  <p className="mt-1 text-sm text-slate-500">Choose the correct category for the private member directory.</p>
+                  <div className="mt-4 grid grid-cols-2 gap-3">
+                    {([ ["hospital", "Hospital"], ["diagnostic_center", "Diagnostic Center"] ] as const).map(([value, label]) => <button key={value} type="button" aria-pressed={facilityType === value} onClick={() => setFacilityType(value)} className={`min-h-12 rounded-xl border px-3 text-sm font-semibold ${facilityType === value ? "border-blue-700 bg-blue-50 text-blue-800 ring-1 ring-blue-700" : "border-slate-200 bg-white text-slate-700"}`}>{label}</button>)}
+                  </div>
+                </fieldset>
                 <div className="border-t border-slate-200 pt-6">
                   <h2 className="text-xl font-semibold">
-                    Hospital on Google Maps
+                    {facilityLabel} on Google Maps
                   </h2>
                   <p className="mt-1 text-sm text-slate-500">
-                    Search and select a hospital or clinic in Amritsar, Punjab.
+                    Search and select a hospital, diagnostic center, or clinic in Amritsar, Punjab.
                     The selected Google location will be verified before
                     registration.
                   </p>
@@ -247,9 +259,9 @@ export function HospitalRegistrationForm() {
                         setQuery(e.target.value);
                         setPlace(null);
                       }}
-                      placeholder="Search hospital or clinic in Amritsar"
+                      placeholder={`Search ${facilityLabel.toLowerCase()} in Amritsar`}
                       autoComplete="off"
-                      aria-label="Search hospital or clinic"
+                      aria-label={`Search ${facilityLabel.toLowerCase()}`}
                       aria-expanded={suggestions.length > 0}
                     />
                     {searching && <Loader2 className="absolute right-3 top-3.5 size-5 animate-spin text-blue-700" aria-label="Searching" />}
@@ -335,7 +347,7 @@ export function HospitalRegistrationForm() {
                     purpose="registration"
                     beforeSend={() =>
                       fullName.trim().length < 2 || !place
-                        ? "Enter contact details and select an Amritsar hospital from Google Maps."
+                        ? `Enter contact details and select an Amritsar ${facilityLabel.toLowerCase()} from Google Maps.`
                         : null
                     }
                     onVerified={(result) => {
@@ -362,7 +374,8 @@ export function HospitalRegistrationForm() {
                   </p>
                 </div>
                 <div className="rounded-2xl border border-slate-200 p-5 text-sm">
-                  <Review label="Hospital" value={place.name} />
+                  <Review label="Facility type" value={facilityLabel} />
+                  <Review label={facilityLabel} value={place.name} />
                   <Review label="Address" value={place.address} />
                   <Review label="Authorised contact" value={fullName} />
                   <Review
@@ -376,7 +389,7 @@ export function HospitalRegistrationForm() {
                   <p>
                     <strong>Admin approval required.</strong>
                     <br />
-                    Case posting will unlock only after your hospital is
+                    Case posting will unlock only after your medical facility is
                     approved.
                   </p>
                 </div>
@@ -399,7 +412,7 @@ export function HospitalRegistrationForm() {
                   Registration pending approval
                 </h2>
                 <p className="mx-auto mt-3 max-w-md text-slate-600">
-                  Your mobile is verified and hospital details have been
+                  Your mobile is verified and {facilityLabel.toLowerCase()} details have been
                   submitted. Case posting will be enabled after admin approval.
                 </p>
                 <Button asChild className="mt-7 rounded-xl bg-blue-700">

@@ -13,7 +13,7 @@ export async function GET(request: Request) {
       "Content-Type": "application/json",
       "X-Goog-Api-Key": env.GOOGLE_PLACES_SERVER_API_KEY,
     },
-    body: JSON.stringify({ input: query, includedPrimaryTypes: ["hospital", "medical_clinic", "doctor"], includedRegionCodes: ["in"], languageCode: "en", regionCode: "in", locationRestriction: { circle: { center: { latitude: 31.634, longitude: 74.8723 }, radius: 40000 } } }),
+    body: JSON.stringify({ input: query, includedPrimaryTypes: ["hospital", "medical_clinic", "medical_lab", "doctor"], includedRegionCodes: ["in"], languageCode: "en", regionCode: "in", locationRestriction: { circle: { center: { latitude: 31.634, longitude: 74.8723 }, radius: 40000 } } }),
   });
   const data = await response.json() as { suggestions?: Array<{ placePrediction?: { placeId?: string; text?: { text?: string }; structuredFormat?: { mainText?: { text?: string }; secondaryText?: { text?: string } } } }> };
   const seen = new Set<string>();

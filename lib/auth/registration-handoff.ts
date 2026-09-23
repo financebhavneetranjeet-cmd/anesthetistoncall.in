@@ -4,6 +4,7 @@ export type RegistrationHandoff = {
   challengeId: string;
   mobile: string;
   role?: "hospital" | "anesthetist" | "surgeon";
+  facilityType?: "hospital" | "diagnostic_center";
 };
 
 export function readRegistrationHandoff(): RegistrationHandoff | null {

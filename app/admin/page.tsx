@@ -9,6 +9,6 @@ export const dynamic = "force-dynamic";
 export default async function AdminPage() {
   const admin = await getAdminIdentity();
   if (!admin) redirect("/login");
-  const result = env.DB ? await env.DB.prepare(`SELECT h.id, h.name, h.address, h.city, h.google_place_id AS googlePlaceId, h.approval_status AS approvalStatus, h.created_at AS createdAt, u.full_name AS contactName, u.mobile, u.email FROM hospitals h JOIN users u ON u.id = h.owner_user_id WHERE h.approval_status = 'pending' ORDER BY h.created_at ASC`).all<PendingHospital>() : { results: [] };
+  const result = env.DB ? await env.DB.prepare(`SELECT h.id, h.name, COALESCE(h.facility_type,'hospital') AS facilityType, h.address, h.city, h.google_place_id AS googlePlaceId, h.approval_status AS approvalStatus, h.created_at AS createdAt, u.full_name AS contactName, u.mobile, u.email FROM hospitals h JOIN users u ON u.id = h.owner_user_id WHERE h.approval_status = 'pending' ORDER BY h.created_at ASC`).all<PendingHospital>() : { results: [] };
   return <AdminHospitalList initialHospitals={result.results} adminName={admin.name} />;
 }
