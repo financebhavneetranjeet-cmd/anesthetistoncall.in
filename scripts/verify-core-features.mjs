@@ -44,7 +44,7 @@ const contentChecks = [
   ["app/api/cases/[id]/payments/route.ts", ["payment_marked", "payment_settled", "partially_paid", "payment_disputed", "idempotencyKey"]],
   ["app/payments/payments-dashboard.tsx", ["Total pending", "Mark Payment Made", "Payment Received", "Raise Dispute"]],
   ["app/availability/availability-panel.tsx", ["Available now", "Available until", "Publish availability"]],
-  ["app/api/availability/route.ts", ["availableUntil", "VERIFICATION_REQUIRED"]],
+  ["app/api/availability/route.ts", ["availableUntil", "VERIFICATION_REQUIRED", "isVerifiedAnaesthetist"]],
   ["app/members/members-directory.tsx", ["Registered members", "availableUntil"]],
   ["app/api/members/route.ts", ["isVerifiedPlatformUser", "verification_status = 'verified'"]],
   ["app/admin/pending-hospitals.tsx", ["Hospital approvals", "Pending verification"]],

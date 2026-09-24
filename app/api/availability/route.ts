@@ -1,13 +1,27 @@
 import { env } from "cloudflare:workers";
 import { z } from "zod";
-import { getSessionUser, isVerifiedClinician } from "@/lib/server/session";
+import { getSessionUser, isVerifiedAnaesthetist } from "@/lib/server/session";
 import { jsonError, jsonOk } from "@/lib/server/http";
 
 const schema = z.object({ availableUntil: z.string().datetime(), latitude:z.number().min(-90).max(90).optional(), longitude:z.number().min(-180).max(180).optional(), preferredEmergencyFeeRupees:z.number().int().positive().max(1_000_000).optional() });
+
+export async function GET() {
+  const user = await getSessionUser();
+  if (!user) return jsonError("Clinician login required.", 401, "LOGIN_REQUIRED");
+  if (!isVerifiedAnaesthetist(user)) return jsonError("Verified anaesthetist access is required before viewing availability.", 403, "VERIFICATION_REQUIRED");
+  if (!env.DB) return jsonError("Database unavailable.", 503, "DB_UNAVAILABLE");
+  const row = await env.DB.prepare("SELECT availability_status AS status, available_until AS availableUntil, preferred_emergency_fee_paise AS preferredEmergencyFeePaise, availability_latitude IS NOT NULL AND availability_longitude IS NOT NULL AS locationShared FROM clinician_profiles WHERE id=? LIMIT 1").bind(user.clinicianId).first<{ status: string; availableUntil: string | null; preferredEmergencyFeePaise: number | null; locationShared: number }>();
+  const active = Boolean(row?.status === "available" && row.availableUntil && new Date(row.availableUntil).getTime() > Date.now());
+  if (row?.status === "available" && !active) {
+    await env.DB.prepare("UPDATE clinician_profiles SET availability_status='unavailable',available_until=NULL,availability_latitude=NULL,availability_longitude=NULL,availability_location_at=NULL WHERE id=? AND availability_status='available' AND (available_until IS NULL OR datetime(available_until)<=CURRENT_TIMESTAMP)").bind(user.clinicianId).run();
+  }
+  return jsonOk({ availability: { status: active ? "available" : "unavailable", availableUntil: active ? row?.availableUntil ?? null : null, preferredEmergencyFeeRupees: active && row?.preferredEmergencyFeePaise ? Math.round(row.preferredEmergencyFeePaise / 100) : null, locationShared: active && Boolean(row?.locationShared) } });
+}
+
 export async function POST(request: Request) {
   const user = await getSessionUser();
   if (!user) return jsonError("Clinician login required.", 401, "LOGIN_REQUIRED");
-  if (!isVerifiedClinician(user)) return jsonError("PMC verification is required before publishing availability.", 403, "VERIFICATION_REQUIRED");
+  if (!isVerifiedAnaesthetist(user)) return jsonError("Verified anaesthetist access is required before publishing availability.", 403, "VERIFICATION_REQUIRED");
   if (!env.DB) return jsonError("Database unavailable.", 503, "DB_UNAVAILABLE");
   const parsed = schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return jsonError("Choose a valid expiry time.");
@@ -18,7 +32,7 @@ export async function POST(request: Request) {
 
 export async function DELETE() {
   const user = await getSessionUser(); if (!user) return jsonError("Clinician login required.", 401, "LOGIN_REQUIRED");
-  if (!isVerifiedClinician(user)) return jsonError("PMC verification is required before changing availability.", 403, "VERIFICATION_REQUIRED");
+  if (!isVerifiedAnaesthetist(user)) return jsonError("Verified anaesthetist access is required before changing availability.", 403, "VERIFICATION_REQUIRED");
   if (!env.DB) return jsonError("Database unavailable.", 503, "DB_UNAVAILABLE");
   await env.DB.prepare("UPDATE clinician_profiles SET availability_status='unavailable',available_until=NULL,availability_latitude=NULL,availability_longitude=NULL,availability_location_at=NULL WHERE id=?").bind(user.clinicianId).run();
   return jsonOk({ availability: { status: "unavailable", availableUntil: null } });
