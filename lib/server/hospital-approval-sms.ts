@@ -16,7 +16,7 @@ export function approvalNoticeStatements(hospitalId: string, userId: string) {
   const db = env.DB!;
   const id = approvalNoticeId(hospitalId);
   return [
-    db.prepare("INSERT OR IGNORE INTO notifications (id,user_id,kind,title,body,dedupe_key) SELECT ?,?,'hospital_approved','Hospital registration approved','Your hospital registration is approved. You can now sign in to Anesthetist on Call and post cases.',? WHERE EXISTS (SELECT 1 FROM hospitals WHERE id=? AND approval_status='approved')").bind(id, userId, id, hospitalId),
+    db.prepare("INSERT OR IGNORE INTO notifications (id,user_id,kind,title,body,dedupe_key) SELECT ?,?,'hospital_approved','Hospital account approved','Your hospital account has been approved. You can now post cases.',? WHERE EXISTS (SELECT 1 FROM hospitals WHERE id=? AND approval_status='approved')").bind(id, userId, id, hospitalId),
     db.prepare("INSERT OR IGNORE INTO notification_deliveries (id,notification_id,channel,status,error_code) SELECT ?,id,'sms','skipped','SMS_PENDING' FROM notifications WHERE id=?").bind(`sms:${id}`, id),
     db.prepare("INSERT OR IGNORE INTO notification_deliveries (id,notification_id,channel,status) SELECT ?,id,'in_app','sent' FROM notifications WHERE id=?").bind(`in-app:${id}`, id),
   ];
