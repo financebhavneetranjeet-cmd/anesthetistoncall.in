@@ -1,0 +1,18 @@
+import { readFileSync, existsSync } from "node:fs";
+
+const manifest = JSON.parse(readFileSync("public/manifest.webmanifest", "utf8"));
+for (const key of ["name", "short_name", "start_url", "scope", "display", "theme_color", "background_color", "icons"]) {
+  if (!manifest[key]) throw new Error(`PWA manifest is missing ${key}`);
+}
+if (manifest.display !== "standalone") throw new Error("PWA must use standalone display mode");
+for (const icon of manifest.icons) if (!existsSync(`public${icon.src}`)) throw new Error(`Missing icon: ${icon.src}`);
+
+const worker = readFileSync("public/sw.js", "utf8");
+for (const forbidden of ["/api/", "dashboard", "notification", "session", "token", "otp"]) {
+  if (worker.toLowerCase().includes(`\"${forbidden}`)) throw new Error(`Service-worker cache must not include ${forbidden}`);
+}
+if (!worker.includes('request.mode === "navigate"') || !worker.includes('fetch(request).catch')) throw new Error("Navigation must be network-only with an offline fallback");
+
+const layout = readFileSync("app/layout.tsx", "utf8");
+if (!layout.includes('manifest: "/manifest.webmanifest"') || !layout.includes("appleWebApp")) throw new Error("PWA metadata is incomplete");
+console.log("PWA static safety checks passed.");

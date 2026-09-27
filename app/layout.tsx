@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { PwaInstall } from "@/components/pwa/pwa-install";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -10,6 +11,13 @@ export const metadata: Metadata = {
   icons: {
     icon: "/favicon.svg",
     shortcut: "/favicon.svg",
+    apple: "/icons/apple-touch-icon.png",
+  },
+  manifest: "/manifest.webmanifest",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: "Anesthetist on Call",
   },
 };
 
@@ -26,7 +34,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body className="min-w-0 overflow-x-hidden antialiased">{children}</body>
+      <body className="min-w-0 overflow-x-hidden antialiased">{children}<PwaInstall /></body>
     </html>
   );
 }
