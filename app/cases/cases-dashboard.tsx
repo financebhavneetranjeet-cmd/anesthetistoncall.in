@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "@/components/native-link";
 import { CaseResponderMap } from "./case-responder-map";
+import { NotificationBell } from "@/components/notifications/notification-bell";
 
 type CaseItem = {
   id: string;
@@ -112,6 +113,7 @@ export function CasesDashboard({
             <h1 className="text-2xl font-bold sm:text-3xl">Your cases</h1>
           </div>
           <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:gap-3">
+            {role === "anesthetist" && <NotificationBell />}
             <Link
               href="/calendar"
               className="grid min-h-11 place-items-center rounded-xl border bg-white px-4 py-2"

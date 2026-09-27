@@ -1,6 +1,5 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
-import { NotificationBell } from "@/components/notifications/notification-bell";
 
 export const metadata: Metadata = {
   title: "Anesthetist on Call — Amritsar",
@@ -27,7 +26,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body className="min-w-0 overflow-x-hidden antialiased">{children}<NotificationBell /></body>
+      <body className="min-w-0 overflow-x-hidden antialiased">{children}</body>
     </html>
   );
 }

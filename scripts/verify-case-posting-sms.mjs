@@ -6,7 +6,7 @@ const sender = read("lib/server/case-posted-sms.ts");
 const form = read("app/cases/new/new-case-form.tsx");
 const retry = read("app/api/admin/deliveries/[id]/retry/route.ts");
 
-for (const marker of ["INSERT OR IGNORE INTO cases", "account_status", "availability_status", "availability_slots", "SMS_PENDING", "waitUntil(sendCasePostedSmsForCase(caseId))"]) {
+for (const marker of ["INSERT OR IGNORE INTO cases", "account_status", "availability_status", "case_notifications_enabled", "available_until", "SMS_PENDING", "waitUntil(sendCasePostedSmsForCase(caseId))"]) {
   if (!route.includes(marker)) throw new Error(`Case posting SMS safeguard missing: ${marker}`);
 }
 for (const marker of ["MSG91_CASE_POSTED_TEMPLATE_ID", "MSG91_CASE_POSTED_VARIABLES", "status='sending'", "provider_request_id", "maskedMobile", "`91${row.mobile}`"]) {

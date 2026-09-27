@@ -12,6 +12,7 @@ type Availability = {
   availableUntil: string | null;
   preferredEmergencyFeeRupees: number | null;
   locationShared: boolean;
+  notificationsEnabled: boolean;
 };
 
 export function AvailabilityPanel() {
@@ -59,8 +60,13 @@ export function AvailabilityPanel() {
       });
       const data = await response.json() as { availability?: { status: "available"; availableUntil: string }; error?: { message?: string } };
       if (!response.ok || !data.availability) throw new Error(data.error?.message ?? "Unable to update availability.");
-      setCurrent({ status: "available", availableUntil: data.availability.availableUntil, preferredEmergencyFeeRupees: fee ? Number(fee) : null, locationShared: Boolean(coords) });
-      setMessage(`You are visible until ${date.toLocaleString()}.${coords ? " Approximate location is used only for nearby SOS matching." : " Location was not shared; nearby matching may be less accurate."}`);
+      setCurrent({ status: "available", availableUntil: data.availability.availableUntil, notificationsEnabled: true, preferredEmergencyFeeRupees: fee ? Number(fee) : null, locationShared: Boolean(coords) });
+      let permissionNote = " Case notifications are on.";
+      if ("Notification" in window && Notification.permission === "default") {
+        const permission = await Notification.requestPermission();
+        permissionNote = permission === "granted" ? " Case notifications and browser alerts are on." : " Case notifications are on in the bell; browser alerts were not allowed.";
+      } else if ("Notification" in window && Notification.permission === "granted") permissionNote = " Case notifications and browser alerts are on.";
+      setMessage(`You are visible until ${date.toLocaleString()}.${permissionNote}${coords ? " Approximate location is used only for nearby SOS matching." : " Location was not shared; nearby matching may be less accurate."}`);
     } catch (caught) {
       setError((caught as Error).message);
     } finally {
@@ -90,8 +96,8 @@ export function AvailabilityPanel() {
       const response = await fetch("/api/availability", { method: "DELETE" });
       const data = await response.json() as { error?: { message?: string } };
       if (!response.ok) throw new Error(data.error?.message ?? "Unable to clear availability.");
-      setCurrent({ status: "unavailable", availableUntil: null, preferredEmergencyFeeRupees: null, locationShared: false });
-      setMessage("Availability and temporary matching location switched off.");
+      setCurrent({ status: "unavailable", availableUntil: null, notificationsEnabled: false, preferredEmergencyFeeRupees: null, locationShared: false });
+      setMessage("Availability, case notifications and temporary matching location switched off. Previous notifications remain in your history.");
       setUntil("");
       setFee("");
     } catch (caught) {
@@ -109,7 +115,7 @@ export function AvailabilityPanel() {
           <span className="grid size-12 place-items-center rounded-2xl bg-blue-50 text-blue-700"><Clock3 /></span>
           <h1 className="mt-5 font-serif text-2xl font-semibold sm:text-3xl">Available now</h1>
           <p className="mt-2 leading-6 text-slate-600">Publish a temporary window of up to 24 hours. Approximate location and fee preference improve emergency matching and are cleared when availability is switched off.</p>
-          {loading ? <p className="mt-5 flex items-center gap-2 text-sm text-slate-600"><Loader2 className="size-4 animate-spin" />Loading current status…</p> : current?.status === "available" && current.availableUntil ? <div className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900"><strong className="block">Currently available</strong><span>Until {new Date(current.availableUntil).toLocaleString()}{current.locationShared ? " · Approximate location shared" : ""}</span></div> : <p className="mt-5 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700">Currently unavailable</p>}
+          {loading ? <p className="mt-5 flex items-center gap-2 text-sm text-slate-600"><Loader2 className="size-4 animate-spin" />Loading current status…</p> : current?.status === "available" && current.availableUntil ? <div className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900"><strong className="block">Currently available · Notifications ON</strong><span>Until {new Date(current.availableUntil).toLocaleString()}{current.locationShared ? " · Approximate location shared" : ""}</span></div> : <p className="mt-5 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700">Currently unavailable · New case notifications OFF</p>}
           <div className="mt-7 grid gap-2">
             <Label>Available until</Label>
             <Input type="datetime-local" value={until} onChange={(event) => setUntil(event.target.value)} />

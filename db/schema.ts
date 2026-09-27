@@ -169,6 +169,7 @@ export const clinicianProfiles = sqliteTable("clinician_profiles", {
   pmcVerificationCheckedAt: text("pmc_verification_checked_at"),
   pmcVerificationNote: text("pmc_verification_note"),
   availabilityStatus: text("availability_status", { enum: ["unavailable", "available"] }).notNull().default("unavailable"),
+  caseNotificationsEnabled: integer("case_notifications_enabled", { mode: "boolean" }).notNull().default(false),
   availableUntil: text("available_until"),
   availabilityLatitude: text("availability_latitude"), availabilityLongitude: text("availability_longitude"), availabilityLocationAt: text("availability_location_at"),
   preferredEmergencyFeePaise: integer("preferred_emergency_fee_paise"),

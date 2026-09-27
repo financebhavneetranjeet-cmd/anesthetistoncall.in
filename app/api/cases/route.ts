@@ -42,10 +42,9 @@ export async function POST(request: Request) {
       SELECT lower(hex(randomblob(16))),u.id,?,'case_open',CASE WHEN ? IN ('urgent','emergency') THEN 'Urgent anaesthesia case' ELSE 'New open case' END,?,'case_open:'||?||':'||u.id
       FROM users u JOIN clinician_profiles cp ON cp.user_id=u.id
       WHERE u.role='anesthetist' AND u.status='verified' AND COALESCE(u.account_status,'active')='active'
-      AND cp.verification_status='verified' AND lower(cp.city)=lower((SELECT city FROM hospitals WHERE id=?))
-      AND ((cp.availability_status='available' AND datetime(cp.available_until)>=datetime(?)) OR EXISTS (
-        SELECT 1 FROM availability_slots a WHERE a.clinician_user_id=u.id AND a.status IN ('available','tentative')
-        AND datetime(a.start_at)<=datetime(?) AND datetime(a.end_at)>=datetime(?,'+'||?||' minutes')))`).bind(caseId, d.urgency, `${d.procedureName} at ${d.location} is open for responses.`, caseId, user.hospitalId, d.scheduledAt, d.scheduledAt, d.scheduledAt, d.durationMinutes),
+      AND cp.verification_status='verified' AND cp.case_notifications_enabled=1
+      AND cp.availability_status='available' AND datetime(cp.available_until)>CURRENT_TIMESTAMP
+      AND lower(cp.city)=lower((SELECT city FROM hospitals WHERE id=?))`).bind(caseId, d.urgency, `${d.procedureName} at ${d.location} is open for responses.`, caseId, user.hospitalId),
     env.DB.prepare("INSERT OR IGNORE INTO notification_deliveries(id,notification_id,channel,status) SELECT 'in-app:'||id,id,'in_app','sent' FROM notifications WHERE case_id=? AND kind='case_open'").bind(caseId),
     env.DB.prepare("INSERT OR IGNORE INTO notification_deliveries(id,notification_id,channel,status,error_code) SELECT 'sms:'||id,id,'sms','skipped','SMS_PENDING' FROM notifications WHERE case_id=? AND kind='case_open'").bind(caseId),
   ]);
