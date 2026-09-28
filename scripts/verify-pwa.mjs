@@ -27,5 +27,5 @@ const installer = readFileSync("components/pwa/pwa-install.tsx", "utf8");
 for (const marker of ["WhatsApp", "data-ios-install-actions", "data-ios-safari-install-guide", "Tap the Share button → Add to Home Screen → Add.", "if (ios) { setOpen(true); return; }", "Open in Safari", "Copy Link"])
   if (!installer.includes(marker)) throw new Error(`iPhone install fallback is missing ${marker}`);
 const release = readFileSync("lib/release.ts", "utf8");
-if (!release.includes("RELEASES") || !release.includes('version: "1.3"') || !release.includes('name: "Notification Alerts"')) throw new Error("Central release metadata is incomplete");
+if (!release.includes("RELEASES") || !release.includes('version: "1.4"') || !release.includes('name: "Multi-Role Accounts"')) throw new Error("Central release metadata is incomplete");
 console.log("PWA static safety checks passed.");
