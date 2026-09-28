@@ -10,7 +10,7 @@ const required = [
   [session, ["hasActiveAccount", "accountStatus === \"active\"", "isApprovedHospital", "isVerifiedClinician", "isVerifiedAnaesthetist", "isVerifiedPlatformUser"]],
   [login, ["ACCOUNT_BLOCKED", "ACCOUNT_SUSPENDED", "Temporary suspension expired automatically.", "suspended_until"]],
   [api, ["getAdminIdentity", "role === \"admin\"", "A reason is required", "Choose a future suspension expiry.", "DELETE FROM sessions", "user_access_audit_logs", "restore"]],
-  [control, ["verificationStatus", "accountStatus", "Suspend", "Block", "Restore / Reactivate", "Suspension period", "Reason", "Access log"]],
+  [control, ["verificationStatus", "accountStatus", "Suspend", "Block", "Restore / Reactivate", "Suspension period", "Reason", "Access log", "Suspended accounts", "AS suspendedUsers", 'tab === "suspended" ? "all"', 'tab === "suspended" ? "suspended"']],
 ];
 const missing = required.flatMap(([source, markers]) => markers.filter(marker => !source.includes(marker)));
 if (missing.length) throw new Error(`Task 24 verification failed: ${missing.join(", ")}`);

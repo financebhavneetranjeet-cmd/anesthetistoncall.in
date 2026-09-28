@@ -17,6 +17,7 @@ type Stats = {
   openCases: number;
   assignedCases: number;
   completedCases: number;
+  suspendedUsers: number;
 };
 type RoleCounts = { hospitals: number; anesthetists: number; surgeons: number };
 type UserRole = "hospital" | "anesthetist" | "surgeon";
@@ -80,7 +81,7 @@ export function AdminControlCentre() {
   const [reason, setReason] = useState("");
   const [suspensionHours, setSuspensionHours] = useState("24");
   const load = useCallback(async () => {
-    const p = new URLSearchParams({ q, role: userRole, verificationStatus, accountStatus, caseStatus });
+    const p = new URLSearchParams({ q, role: tab === "suspended" ? "all" : userRole, verificationStatus: tab === "suspended" ? "all" : verificationStatus, accountStatus: tab === "suspended" ? "suspended" : accountStatus, caseStatus });
     const r = await fetch(`/api/admin/control?${p}`);
     const j = (await r.json()) as {
       stats: Stats;
@@ -94,7 +95,7 @@ export function AdminControlCentre() {
     };
     if (r.ok) setData(j);
     else setMsg(j.error?.message ?? "Unable to load dashboard.");
-  }, [q, userRole, verificationStatus, accountStatus, caseStatus]);
+  }, [q, userRole, verificationStatus, accountStatus, caseStatus, tab]);
   useEffect(() => {
     const timer = setTimeout(() => void load(), 250);
     return () => clearTimeout(timer);
@@ -115,6 +116,7 @@ export function AdminControlCentre() {
     await action(`/api/admin/users/${accessAction.user.id}/status`, { action: accessAction.action, reason: reason.trim(), suspensionExpiresAt });
     setAccessAction(null); setReason("");
   }
+  const visibleUsers = data ? data.users.filter((user) => tab === "suspended" ? user.accountStatus === "suspended" : user.role === userRole) : [];
   return (
     <main className="min-h-dvh bg-slate-100 px-3 py-5 text-slate-950 sm:p-8">
       <div className="mx-auto max-w-7xl">
@@ -192,7 +194,7 @@ export function AdminControlCentre() {
               <input
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
-                placeholder={tab === "users" ? `Search ${userRole}s by name, mobile or email` : "Search hospital or case"}
+                placeholder={tab === "users" ? `Search ${userRole}s by name, mobile or email` : tab === "suspended" ? "Search suspended accounts by name, mobile or email" : "Search hospital or case"}
                 className="min-w-0 flex-1 py-3 outline-none"
               />
             </label>
@@ -220,6 +222,7 @@ export function AdminControlCentre() {
         <nav className="scrollbar-none mt-6 flex snap-x gap-2 overflow-x-auto overscroll-x-contain pb-2">
           {[
             ["users", "Users"],
+            ["suspended", `Suspended accounts${data ? ` (${data.stats.suspendedUsers})` : ""}`],
             ["cases", "Cases"],
             ["delivery", "Delivery log"],
             ["audit", "Audit log"],
@@ -244,9 +247,10 @@ export function AdminControlCentre() {
         <section className="overflow-hidden rounded-2xl border bg-white">
           {!data ? (
             <p className="p-6 sm:p-8">Loading…</p>
-          ) : tab === "users" ? (
+          ) : tab === "users" || tab === "suspended" ? (
             <div>
-              {data.users.filter((u) => u.role === userRole).map((u) => (
+              {tab === "suspended" ? <div className="border-b bg-amber-50 p-4"><h2 className="font-bold text-amber-950">Suspended accounts</h2><p className="mt-1 text-sm text-amber-800">All suspended hospitals, anaesthetists and surgeons are shown together. Use Restore / Reactivate to reinstate an account.</p></div> : null}
+              {visibleUsers.map((u) => (
                 <article
                   key={u.id}
                   className="grid min-w-0 gap-3 border-b p-4 last:border-0 sm:flex sm:flex-wrap sm:items-center sm:justify-between sm:gap-4"
@@ -263,7 +267,7 @@ export function AdminControlCentre() {
                   </div>}
                 </article>
               ))}
-              {data.users.filter((u) => u.role === userRole).length === 0 ? <p className="p-8 text-center text-slate-500">No {userRole === "hospital" ? "hospitals" : `${userRole}s`} match the current search and filters.</p> : null}
+              {visibleUsers.length === 0 ? <p className="p-8 text-center text-slate-500">{tab === "suspended" ? "No suspended accounts match the current search and filters." : `No ${userRole === "hospital" ? "hospitals" : `${userRole}s`} match the current search and filters.`}</p> : null}
             </div>
           ) : tab === "cases" ? (
             <div>
