@@ -64,17 +64,11 @@ export async function POST(request: Request) {
       "MOBILE_NOT_VERIFIED",
     );
   const existing = await env.DB.prepare(
-    "SELECT id, role, status FROM users WHERE mobile = ? LIMIT 1",
+    "SELECT id, role, status FROM users WHERE mobile = ? AND role = 'hospital' LIMIT 1",
   )
     .bind(data.mobile)
     .first<{ id: string; role: string; status: string }>();
   if (existing) {
-    if (existing.role !== "hospital")
-      return jsonError(
-        "This mobile number is already registered with another role. Please login.",
-        409,
-        "MOBILE_EXISTS",
-      );
     const hospital = await env.DB.prepare(
       "SELECT id, approval_status AS approvalStatus FROM hospitals WHERE owner_user_id = ? LIMIT 1",
     )

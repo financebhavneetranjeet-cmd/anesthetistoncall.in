@@ -15,6 +15,7 @@ import {
   sendMobileOtp,
   verifyMobileOtp,
   type OtpPurpose,
+  type LoginRole,
   type VerifiedMobileResult,
 } from "@/lib/auth/widget";
 
@@ -28,6 +29,7 @@ type OtpVerificationProps = {
   onVerified: (result: VerifiedMobileResult) => void | Promise<void>;
   beforeSend?: () => string | null;
   sendLabel?: string;
+  loginRole?: LoginRole;
 };
 
 function formatTime(totalSeconds: number) {
@@ -42,6 +44,7 @@ export function OtpVerification({
   onVerified,
   beforeSend,
   sendLabel = "Send OTP",
+  loginRole,
 }: OtpVerificationProps) {
   const fieldId = `otp-${useId().replace(/:/g, "")}`;
   const inFlight = useRef(false);
@@ -121,7 +124,7 @@ export function OtpVerification({
     }
     void run("verify", async () => {
       const accessToken = await verifyMobileOtp(otp);
-      const result = await exchangeVerifiedMobile(mobile, purpose, accessToken);
+      const result = await exchangeVerifiedMobile(mobile, purpose, accessToken, loginRole);
       setNotice("Mobile number verified successfully.");
       await onVerified(result);
     });

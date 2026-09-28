@@ -12,7 +12,7 @@ export const users = sqliteTable("users", {
   suspendedUntil: text("suspended_until"),
   medicalRegistrationNumber: text("medical_registration_number"), createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
   updatedAt: text("updated_at").notNull().default(sql`CURRENT_TIMESTAMP`),
-}, (table) => [uniqueIndex("users_mobile_unique").on(table.mobile), index("users_role_idx").on(table.role)]);
+}, (table) => [uniqueIndex("users_mobile_role_unique").on(table.mobile, table.role), index("users_mobile_idx").on(table.mobile), index("users_role_idx").on(table.role)]);
 
 export const hospitals = sqliteTable("hospitals", {
   id: text("id").primaryKey(), ownerUserId: text("owner_user_id").notNull().references(() => users.id), name: text("name").notNull(),

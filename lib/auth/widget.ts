@@ -22,6 +22,7 @@ declare global {
 }
 
 export type OtpPurpose = "login" | "registration";
+export type LoginRole = "hospital" | "anesthetist" | "surgeon";
 export type VerifiedMobileResult = {
   ok: true;
   challengeId?: string;
@@ -194,11 +195,11 @@ export async function verifyMobileOtp(otp: string) {
   return accessToken(await providerCall((success, failure) => window.verifyOtp!(parsed.data, success, failure)));
 }
 
-export async function exchangeVerifiedMobile(mobile: string, purpose: OtpPurpose, accessToken: string) {
+export async function exchangeVerifiedMobile(mobile: string, purpose: OtpPurpose, accessToken: string, role?: LoginRole) {
   const response = await fetch("/api/otp/widget", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ mobile, purpose, accessToken }),
+    body: JSON.stringify({ mobile, purpose, accessToken, role }),
     signal: AbortSignal.timeout(20_000),
   });
   const result = (await response.json().catch(() => null)) as (VerifiedMobileResult & {

@@ -14,8 +14,8 @@ export async function POST(request: Request) {
   const data = parsed.data;
   const challenge = await env.DB.prepare("SELECT id FROM otp_challenges WHERE id = ? AND mobile = ? AND purpose = 'registration' AND status = 'verified' AND consumed_at IS NULL AND datetime(expires_at) > CURRENT_TIMESTAMP LIMIT 1").bind(data.challengeId, data.mobile).first<{ id: string }>();
   if (!challenge) return jsonError("Mobile verification is missing or expired.", 409, "MOBILE_NOT_VERIFIED");
-  const duplicate = await env.DB.prepare("SELECT id FROM users WHERE mobile = ? LIMIT 1").bind(data.mobile).first();
-  if (duplicate) return jsonError("This mobile number is already registered.", 409, "MOBILE_EXISTS");
+  const duplicate = await env.DB.prepare("SELECT id FROM users WHERE mobile = ? AND role = ? LIMIT 1").bind(data.mobile, data.role).first();
+  if (duplicate) return jsonError(`This mobile number is already registered as ${data.role === "anesthetist" ? "an Anaesthetist" : "a Surgeon"}.`, 409, "MOBILE_ROLE_EXISTS");
   const registration = await env.DB.prepare("SELECT id FROM clinician_profiles WHERE state_council = ? AND registration_number = ? LIMIT 1").bind(data.stateCouncil, data.registrationNumber).first();
   if (registration) return jsonError("This medical registration number is already in use.", 409, "REGISTRATION_EXISTS");
   const userId = crypto.randomUUID(); const clinicianId = crypto.randomUUID();

@@ -5,7 +5,7 @@ import { jsonError, jsonOk } from "@/lib/server/http";
 import { createSession } from "@/lib/server/session";
 import { findLoginUser, loginAllowed, loginDeniedMessage, postLoginDestination } from "@/lib/server/login";
 
-const schema = z.object({ mobile: mobileSchema, purpose: z.enum(["login", "registration"]), accessToken: z.string().min(20).max(12000).refine(value => value.split(".").length === 3) });
+const schema = z.object({ mobile: mobileSchema, purpose: z.enum(["login", "registration"]), role: z.enum(["hospital", "anesthetist", "surgeon"]).optional(), accessToken: z.string().min(20).max(12000).refine(value => value.split(".").length === 3) }).refine(value => value.purpose !== "login" || Boolean(value.role), { message: "Choose the account role to sign in." });
 
 function canonicalIndianIdentifier(value: unknown): string | null {
   if (typeof value !== "string" && typeof value !== "number") return null;
@@ -51,7 +51,7 @@ export async function POST(request: Request) {
   if (!env.DB || !env.MSG91_AUTH_KEY) return jsonError("Mobile verification is unavailable.", 503, "MSG91_NOT_CONFIGURED");
   const parsed = schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return jsonError("Invalid mobile verification request.");
-  const { mobile, purpose, accessToken } = parsed.data;
+  const { mobile, purpose, role, accessToken } = parsed.data;
   try {
     // The Auth Key stays server-side. Token claims are inspected only after MSG91 validates the token.
     const response = await fetch("https://control.msg91.com/api/v5/widget/verifyAccessToken", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ authkey: env.MSG91_AUTH_KEY, "access-token": accessToken }), signal: AbortSignal.timeout(15000) });
@@ -63,7 +63,7 @@ export async function POST(request: Request) {
     }
     const identifier = result ? verifiedIdentifier(result) ?? verifiedTokenIdentifier(accessToken) : null;
     if (!result || result.type !== "success" || identifier !== `91${mobile}`) return jsonError("The verified mobile does not match. Please verify this number again.", 401, "OTP_NOT_VERIFIED");
-    const user = purpose === "login" ? await findLoginUser(mobile) : null;
+    const user = purpose === "login" ? await findLoginUser(mobile, role) : null;
     if (purpose === "login" && user && !loginAllowed(user, mobile)) { const denied = loginDeniedMessage(user); return jsonError(denied.message, 403, denied.code); }
     const challengePurpose = purpose === "login" && !user ? "registration" : purpose;
     // A deterministic UUID prevents the same provider token being exchanged twice, including concurrent requests.
