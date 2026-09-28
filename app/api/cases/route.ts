@@ -5,6 +5,7 @@ import { jsonError, jsonOk } from "@/lib/server/http";
 import { auditCase } from "@/lib/server/case-audit";
 import { reliabilityFor } from "@/lib/server/ratings";
 import { sendCasePostedSmsForCase } from "@/lib/server/case-posted-sms";
+import { sendWebPushForCase } from "@/lib/server/web-push";
 
 const caseSchema = z.object({
   requestId: z.string().uuid().optional(),
@@ -50,5 +51,6 @@ export async function POST(request: Request) {
   ]);
   await auditCase(caseId,user.id,"case_posted",{postedFeePaise:d.offeredFeeRupees*100,estimatedDurationMinutes:d.durationMinutes,biddingEnabled:d.biddingEnabled});
   waitUntil(sendCasePostedSmsForCase(caseId));
+  waitUntil(sendWebPushForCase(caseId, "case_open"));
   return jsonOk({ case: { id: caseId, status: "open" } }, 201);
 }

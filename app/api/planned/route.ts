@@ -3,6 +3,7 @@ import { z } from "zod";
 import { getSessionUser, isApprovedHospital, isVerifiedClinician } from "@/lib/server/session";
 import { jsonError, jsonOk } from "@/lib/server/http";
 import { auditCase } from "@/lib/server/case-audit";
+import { sendWebPushForCase } from "@/lib/server/web-push";
 
 const schema = z.object({ hospitalId: z.string().uuid().optional(), procedureName: z.string().trim().min(3), specialty: z.string().trim().min(2), scheduledAt: z.string().datetime(), durationMinutes: z.number().int().min(15), offeredFeeRupees: z.number().int().positive(), anaesthesiaType: z.string().trim().optional(), notes: z.string().trim().max(1000).optional() });
 
@@ -42,5 +43,6 @@ export async function POST(request: Request) {
       .bind(id, `${hospital.name}: ${data.procedureName} on ${new Date(data.scheduledAt).toLocaleString("en-IN")}. Offer ₹${data.offeredFeeRupees}.`, id, data.scheduledAt, data.scheduledAt, data.durationMinutes, data.scheduledAt, data.durationMinutes, data.scheduledAt),
   ]);
   await auditCase(id, user.id, "advance_case_posted", { offeredFeePaise: data.offeredFeeRupees * 100, estimatedDurationMinutes: data.durationMinutes });
+  await sendWebPushForCase(id, "planned_case");
   return jsonOk({ case: { id } }, 201);
 }
