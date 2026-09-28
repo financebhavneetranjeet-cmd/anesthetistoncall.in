@@ -1,5 +1,5 @@
 const CACHE_PREFIX = "aoc-public-shell-";
-const CACHE_NAME = `${CACHE_PREFIX}1.2`;
+const CACHE_NAME = `${CACHE_PREFIX}1.3`;
 const PUBLIC_ASSETS = [
   "/offline.html",
   "/favicon.svg",
@@ -20,6 +20,29 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("message", (event) => {
   if (event.data?.type === "SKIP_WAITING") self.skipWaiting();
+});
+
+self.addEventListener("push", (event) => {
+  let payload = {};
+  try { payload = event.data?.json() ?? {}; } catch { payload = { body: event.data?.text() }; }
+  const title = payload.title || "Anesthetist on Call";
+  event.waitUntil(self.registration.showNotification(title, {
+    body: payload.body || "You have a new notification.",
+    icon: "/icons/icon-192.png",
+    badge: "/icons/icon-192.png",
+    tag: payload.tag || "aoc-notification",
+    data: { url: payload.url || "/notifications" },
+  }));
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const target = new URL(event.notification.data?.url || "/notifications", self.location.origin).href;
+  event.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clients) => {
+    const existing = clients.find((client) => client.url.startsWith(self.location.origin));
+    if (existing) { existing.navigate(target); return existing.focus(); }
+    return self.clients.openWindow(target);
+  }));
 });
 
 self.addEventListener("fetch", (event) => {

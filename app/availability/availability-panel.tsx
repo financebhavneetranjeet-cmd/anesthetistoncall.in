@@ -61,11 +61,7 @@ export function AvailabilityPanel() {
       const data = await response.json() as { availability?: { status: "available"; availableUntil: string }; error?: { message?: string } };
       if (!response.ok || !data.availability) throw new Error(data.error?.message ?? "Unable to update availability.");
       setCurrent({ status: "available", availableUntil: data.availability.availableUntil, notificationsEnabled: true, preferredEmergencyFeeRupees: fee ? Number(fee) : null, locationShared: Boolean(coords) });
-      let permissionNote = " Case notifications are on.";
-      if ("Notification" in window && Notification.permission === "default") {
-        const permission = await Notification.requestPermission();
-        permissionNote = permission === "granted" ? " Case notifications and browser alerts are on." : " Case notifications are on in the bell; browser alerts were not allowed.";
-      } else if ("Notification" in window && Notification.permission === "granted") permissionNote = " Case notifications and browser alerts are on.";
+      const permissionNote = "Notification" in window && Notification.permission === "granted" ? " Case notifications and browser alerts are on." : " Case notifications are on in the bell.";
       setMessage(`You are visible until ${date.toLocaleString()}.${permissionNote}${coords ? " Approximate location is used only for nearby SOS matching." : " Location was not shared; nearby matching may be less accurate."}`);
     } catch (caught) {
       setError((caught as Error).message);

@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { PwaInstall } from "@/components/pwa/pwa-install";
 import { PwaUpdate } from "@/components/pwa/pwa-update";
+import { NotificationPermission } from "@/components/pwa/notification-permission";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -35,7 +36,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body className="min-w-0 overflow-x-hidden antialiased">{children}<PwaInstall /><PwaUpdate /></body>
+      <body className="min-w-0 overflow-x-hidden antialiased">{children}<PwaInstall /><NotificationPermission /><PwaUpdate /></body>
     </html>
   );
 }

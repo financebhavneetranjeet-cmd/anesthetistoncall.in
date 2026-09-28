@@ -35,7 +35,7 @@ export function NewCaseForm() {
     router.refresh();
   }
 
-  return <main className="min-h-dvh bg-slate-50 px-3 py-4 sm:p-8"><form onSubmit={submit} className="mx-auto max-w-3xl rounded-3xl border bg-white p-4 shadow-sm sm:p-7">
+  return <main className="min-h-dvh bg-slate-50 px-3 py-4 sm:p-8"><form data-critical-flow="true" onSubmit={submit} className="mx-auto max-w-3xl rounded-3xl border bg-white p-4 shadow-sm sm:p-7">
     <p className="text-sm font-semibold text-blue-700">HOSPITAL WORKFLOW</p><h1 className="text-2xl font-bold sm:text-3xl">Post a case</h1>
     <p className="mt-2 leading-6 text-slate-600">Approved hospitals can publish directly to verified anaesthetists. The new case will appear as Open.</p>
     {message && <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-red-800">{message}</p>}

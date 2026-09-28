@@ -8,8 +8,9 @@ if (manifest.display !== "standalone") throw new Error("PWA must use standalone 
 for (const icon of manifest.icons) if (!existsSync(`public${icon.src}`)) throw new Error(`Missing icon: ${icon.src}`);
 
 const worker = readFileSync("public/sw.js", "utf8");
+const cachedAssets = worker.slice(worker.indexOf("const PUBLIC_ASSETS"), worker.indexOf("];", worker.indexOf("const PUBLIC_ASSETS")) + 2);
 for (const forbidden of ["/api/", "dashboard", "notification", "session", "token", "otp"]) {
-  if (worker.toLowerCase().includes(`\"${forbidden}`)) throw new Error(`Service-worker cache must not include ${forbidden}`);
+  if (cachedAssets.toLowerCase().includes(`\"${forbidden}`)) throw new Error(`Service-worker cache must not include ${forbidden}`);
 }
 if (!worker.includes('request.mode === "navigate"') || !worker.includes('fetch(request).catch')) throw new Error("Navigation must be network-only with an offline fallback");
 if (!worker.includes('event.data?.type === "SKIP_WAITING"') || worker.includes("install\", (event) => {\n  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(PUBLIC_ASSETS)));\n  self.skipWaiting()")) throw new Error("Service worker activation must require an explicit update action");
@@ -18,6 +19,10 @@ if (!worker.includes("key.startsWith(CACHE_PREFIX)")) throw new Error("Service w
 const layout = readFileSync("app/layout.tsx", "utf8");
 if (!layout.includes('manifest: "/manifest.webmanifest"') || !layout.includes("appleWebApp")) throw new Error("PWA metadata is incomplete");
 if (!layout.includes("<PwaUpdate />")) throw new Error("PWA update coordinator is not mounted");
+if (!layout.includes("<NotificationPermission />")) throw new Error("PWA notification permission coordinator is not mounted");
+const permission = readFileSync("components/pwa/notification-permission.tsx", "utf8");
+for (const marker of ["Allow notifications for this site", "Allow Notifications", "Notification.requestPermission()", "pushManager.subscribe", "Enable in Settings", "isCriticalFlow()"])
+  if (!permission.includes(marker)) throw new Error(`Notification permission flow is missing ${marker}`);
 const release = readFileSync("lib/release.ts", "utf8");
-if (!release.includes("RELEASES") || !release.includes('version: "1.2"') || !release.includes('name: "Smooth Updates"')) throw new Error("Central release metadata is incomplete");
+if (!release.includes("RELEASES") || !release.includes('version: "1.3"') || !release.includes('name: "Notification Alerts"')) throw new Error("Central release metadata is incomplete");
 console.log("PWA static safety checks passed.");

@@ -16,5 +16,7 @@ declare namespace Cloudflare {
     MSG91_HOSPITAL_APPROVAL_VARIABLES?: string;
     MSG91_CASE_POSTED_TEMPLATE_ID?: string;
     MSG91_CASE_POSTED_VARIABLES?: string;
+    WEB_PUSH_PUBLIC_KEY?: string;
+    WEB_PUSH_PRIVATE_KEY?: string;
   }
 }

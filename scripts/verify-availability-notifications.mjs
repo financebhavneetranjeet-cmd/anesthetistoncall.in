@@ -8,7 +8,8 @@ const approval=fs.readFileSync("app/api/admin/cases/[id]/approve/route.ts","utf8
 const bell=fs.readFileSync("components/notifications/notification-bell.tsx","utf8");
 for(const marker of ["case_notifications_enabled=1","case_notifications_enabled=0"]) assert.ok(availability.includes(marker),`availability missing ${marker}`);
 for(const source of [cases,approval]) for(const marker of ["u.role='anesthetist'","u.status='verified'","account_status","cp.verification_status='verified'","cp.case_notifications_enabled=1","cp.availability_status='available'","cp.available_until"]) assert.ok(source.includes(marker),`server eligibility missing ${marker}`);
-assert.ok(fs.readFileSync("app/availability/availability-panel.tsx","utf8").includes("Notification.requestPermission()"),"availability switch must request browser notification permission");
+assert.ok(!fs.readFileSync("app/availability/availability-panel.tsx","utf8").includes("Notification.requestPermission()"),"availability changes must not interrupt the user with a native permission request");
+assert.ok(fs.readFileSync("components/pwa/notification-permission.tsx","utf8").includes("Notification.requestPermission()"),"installed PWA permission prompt must request permission only after the user taps Allow Notifications");
 for(const marker of ["View Case","unreadCount","notificationEnabled","Mark read"]) assert.ok(bell.includes(marker),`bell missing ${marker}`);
 
 const db=new DatabaseSync(":memory:");
