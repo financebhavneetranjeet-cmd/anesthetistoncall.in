@@ -12,7 +12,7 @@ const cachedAssets = worker.slice(worker.indexOf("const PUBLIC_ASSETS"), worker.
 for (const forbidden of ["/api/", "dashboard", "notification", "session", "token", "otp"]) {
   if (cachedAssets.toLowerCase().includes(`\"${forbidden}`)) throw new Error(`Service-worker cache must not include ${forbidden}`);
 }
-if (!worker.includes('request.mode === "navigate"') || !worker.includes('fetch(request).catch')) throw new Error("Navigation must be network-only with an offline fallback");
+if (!worker.includes('request.mode === "navigate"') || !worker.includes('fetch(request, { cache: "no-store" }).catch')) throw new Error("Navigation must be network-first/no-store with an offline fallback");
 if (!worker.includes('event.data?.type === "SKIP_WAITING"') || worker.includes("install\", (event) => {\n  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(PUBLIC_ASSETS)));\n  self.skipWaiting()")) throw new Error("Service worker activation must require an explicit update action");
 if (!worker.includes("key.startsWith(CACHE_PREFIX)")) throw new Error("Service worker must delete only outdated app-shell caches");
 
@@ -28,4 +28,8 @@ for (const marker of ["WhatsApp", "data-ios-install-actions", "data-ios-safari-i
   if (!installer.includes(marker)) throw new Error(`iPhone install fallback is missing ${marker}`);
 const release = readFileSync("lib/release.ts", "utf8");
 if (!release.includes("RELEASES") || !release.includes('version: "1.4"') || !release.includes('name: "Multi-Role Accounts"')) throw new Error("Central release metadata is incomplete");
+const currentVersion = [...release.matchAll(/version:\s*"([^"]+)"/g)].at(-1)?.[1];
+if (!currentVersion || !worker.includes(`const CACHE_NAME = \`\${CACHE_PREFIX}${currentVersion}\`;`)) throw new Error("Service-worker cache version must match the central current release");
+for (const marker of ["registration.update()", "waitForWaiting(registration)", 'postMessage({ type: "SKIP_WAITING" })', 'addEventListener("controllerchange"', "aoc-update-in-progress", "navigator.onLine"])
+  if (!readFileSync("components/pwa/pwa-update.tsx", "utf8").includes(marker)) throw new Error(`PWA update lifecycle is missing ${marker}`);
 console.log("PWA static safety checks passed.");

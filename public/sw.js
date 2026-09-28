@@ -1,5 +1,7 @@
 const CACHE_PREFIX = "aoc-public-shell-";
-const CACHE_NAME = `${CACHE_PREFIX}1.3`;
+// This generated identifier must match CURRENT_RELEASE in lib/release.ts.
+// scripts/verify-pwa.mjs blocks publishing if they differ.
+const CACHE_NAME = `${CACHE_PREFIX}1.4`;
 const PUBLIC_ASSETS = [
   "/offline.html",
   "/favicon.svg",
@@ -19,7 +21,7 @@ self.addEventListener("activate", (event) => {
 });
 
 self.addEventListener("message", (event) => {
-  if (event.data?.type === "SKIP_WAITING") self.skipWaiting();
+  if (event.data?.type === "SKIP_WAITING") event.waitUntil(self.skipWaiting());
 });
 
 self.addEventListener("push", (event) => {
@@ -51,7 +53,7 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET" || url.origin !== self.location.origin) return;
 
   if (request.mode === "navigate") {
-    event.respondWith(fetch(request).catch(() => caches.match("/offline.html")));
+    event.respondWith(fetch(request, { cache: "no-store" }).catch(() => caches.match("/offline.html")));
     return;
   }
 

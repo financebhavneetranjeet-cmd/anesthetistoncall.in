@@ -7,7 +7,8 @@ import { CURRENT_RELEASE } from "@/lib/release";
 type Release = { version: string; name: string };
 
 const CHECK_INTERVAL_MS = 5 * 60 * 1000;
-const UPDATE_TIMEOUT_MS = 20 * 1000;
+const UPDATE_TIMEOUT_MS = 60 * 1000;
+const LAST_ACTIVATED_KEY = "aoc-last-activated-release";
 
 function isNewer(candidate: string, current: string) {
   const next = candidate.split(".").map(Number);
@@ -38,6 +39,42 @@ function waitForState(worker: ServiceWorker, state: ServiceWorkerState) {
   });
 }
 
+async function getRegistration() {
+  return await navigator.serviceWorker.getRegistration("/")
+    ?? await navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" });
+}
+
+function waitForWaiting(registration: ServiceWorkerRegistration) {
+  if (registration.waiting) return Promise.resolve(registration.waiting);
+  return new Promise<ServiceWorker>((resolve, reject) => {
+    let watched: ServiceWorker | null = null;
+    const timeout = window.setTimeout(() => finish(new Error("The update is still downloading. Please keep the app open and retry.")), UPDATE_TIMEOUT_MS);
+    const finish = (error?: Error, worker?: ServiceWorker) => {
+      window.clearTimeout(timeout);
+      registration.removeEventListener("updatefound", inspect);
+      watched?.removeEventListener("statechange", inspect);
+      if (error) reject(error);
+      else if (worker) resolve(worker);
+    };
+    const inspect = () => {
+      if (registration.waiting) return finish(undefined, registration.waiting);
+      const installing = registration.installing;
+      if (installing && installing !== watched) {
+        watched?.removeEventListener("statechange", inspect);
+        watched = installing;
+        watched.addEventListener("statechange", inspect);
+      }
+      if (watched?.state === "installed") {
+        window.setTimeout(inspect, 0);
+      } else if (watched?.state === "redundant") {
+        finish(new Error("The downloaded update could not be installed."));
+      }
+    };
+    registration.addEventListener("updatefound", inspect);
+    inspect();
+  });
+}
+
 export function PwaUpdate() {
   const [available, setAvailable] = useState<Release | null>(null);
   const [message, setMessage] = useState("");
@@ -48,6 +85,11 @@ export function PwaUpdate() {
 
   useEffect(() => {
     if (!("serviceWorker" in navigator)) return;
+    if (sessionStorage.getItem("aoc-reloaded-release") === CURRENT_RELEASE.version) {
+      sessionStorage.removeItem("aoc-reloaded-release");
+      sessionStorage.removeItem("aoc-update-in-progress");
+      localStorage.setItem(LAST_ACTIVATED_KEY, CURRENT_RELEASE.version);
+    }
 
     const showWhenSafe = () => {
       if (!busy.current && !dirty.current && pendingRelease.current) {
@@ -79,6 +121,10 @@ export function PwaUpdate() {
         if (!response.ok) return;
         const release = await response.json() as Release;
         if (!release.version || !release.name || !isNewer(release.version, CURRENT_RELEASE.version)) return;
+        if (localStorage.getItem(LAST_ACTIVATED_KEY) === release.version) return;
+        const registration = await getRegistration();
+        await registration.update();
+        if (!registration.waiting && !registration.installing) return;
         pendingRelease.current = release;
         showWhenSafe();
       } catch {
@@ -108,24 +154,17 @@ export function PwaUpdate() {
   async function updateNow() {
     if (updating || !available) return;
     setUpdating(true);
-    setMessage("Preparing the update…");
+    setMessage(navigator.onLine ? "Downloading and preparing the update…" : "You are offline. Reconnect to update, then tap Update Now again.");
+    if (!navigator.onLine) { setUpdating(false); return; }
     try {
-      const registration = await navigator.serviceWorker.getRegistration("/") ?? await navigator.serviceWorker.register("/sw.js", { scope: "/" });
+      const registration = await getRegistration();
       await registration.update();
-      let waiting = registration.waiting;
-      if (!waiting && registration.installing) {
-        await waitForState(registration.installing, "installed");
-        waiting = registration.waiting;
-      }
-      if (!waiting) throw new Error("The update is not ready yet. Please try again.");
+      const waiting = registration.waiting ?? await waitForWaiting(registration);
+      await waitForState(waiting, "installed");
 
-      const reloadKey = `aoc-updated-${available.version}`;
-      if (sessionStorage.getItem(reloadKey)) {
-        setMessage("The update is already applied. Please close and reopen the app if needed.");
-        setUpdating(false);
-        return;
-      }
-      sessionStorage.setItem(reloadKey, "1");
+      const inProgress = sessionStorage.getItem("aoc-update-in-progress");
+      if (inProgress === available.version) return;
+      sessionStorage.setItem("aoc-update-in-progress", available.version);
       const changed = new Promise<void>((resolve, reject) => {
         const timeout = window.setTimeout(() => reject(new Error("The update is taking longer than expected.")), UPDATE_TIMEOUT_MS);
         navigator.serviceWorker.addEventListener("controllerchange", () => {
@@ -135,8 +174,12 @@ export function PwaUpdate() {
       });
       waiting.postMessage({ type: "SKIP_WAITING" });
       await changed;
+      localStorage.setItem(LAST_ACTIVATED_KEY, available.version);
+      sessionStorage.removeItem("aoc-update-in-progress");
+      sessionStorage.setItem("aoc-reloaded-release", available.version);
       window.location.reload();
     } catch (cause) {
+      sessionStorage.removeItem("aoc-update-in-progress");
       setMessage(`${(cause as Error).message} Check your connection and tap Update Now to retry.`);
       setUpdating(false);
     }
