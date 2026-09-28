@@ -23,6 +23,7 @@ import { EmergencyAvailabilityMap } from "@/components/home/emergency-availabili
 type Account = { fullName: string; role: string; verified: boolean };
 type EmergencyAvailableAnaesthetist = { status: "Available Now"; availableUntil: string; approximateLocation: { latitude: number; longitude: number; precision: "approximate" } | null; ranking: number; rating: number | null; ratingCount: number };
 type EmergencyAvailabilityResponse = { count: number; anaesthetists: EmergencyAvailableAnaesthetist[]; error?: { message?: string } };
+const DISPLAY_VERSION = "1.1";
 
 export function HomePage({ account, chatgptName, initialAvailabilityCount }: { account: Account | null; chatgptName: string | null; initialAvailabilityCount: number }) {
   const [joinOpen, setJoinOpen] = useState(false);
@@ -75,7 +76,8 @@ export function HomePage({ account, chatgptName, initialAvailabilityCount }: { a
 
     <section className="border-y border-slate-200 bg-slate-50"><div className="mx-auto max-w-6xl px-4 py-10 sm:px-6"><h2 className="text-center text-xl font-bold">Built for simple, trusted coordination</h2><div className="mt-7 grid gap-3 sm:grid-cols-2 lg:grid-cols-4"><TrustPoint title="Verified professionals" /><TrustPoint title="Simple case posting" /><TrustPoint title="Availability-based response" /><TrustPoint title="Hospital chooses" /></div><div className="mt-8 flex flex-wrap justify-center gap-3"><Button variant="outline" className="rounded-xl bg-white" onClick={() => setJoinOpen(true)}><Stethoscope />Join the network</Button><Button asChild variant="ghost" className="rounded-xl"><Link href="/members">View registered members<ArrowRight /></Link></Button></div></div></section>
 
-    <footer className="mx-auto flex max-w-6xl justify-end px-4 pt-5 sm:px-6">
+    <footer className="mx-auto flex max-w-6xl items-center justify-between px-4 pt-5 sm:px-6">
+      <span className="text-xs text-slate-500">Version {DISPLAY_VERSION}</span>
       <Link href="/admin" className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-500 transition hover:bg-slate-200/70 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2" aria-label="Open Admin Panel">
         <LockKeyhole className="size-3.5" aria-hidden="true" /> Admin
       </Link>
