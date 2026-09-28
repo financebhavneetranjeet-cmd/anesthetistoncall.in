@@ -12,7 +12,12 @@ for (const forbidden of ["/api/", "dashboard", "notification", "session", "token
   if (worker.toLowerCase().includes(`\"${forbidden}`)) throw new Error(`Service-worker cache must not include ${forbidden}`);
 }
 if (!worker.includes('request.mode === "navigate"') || !worker.includes('fetch(request).catch')) throw new Error("Navigation must be network-only with an offline fallback");
+if (!worker.includes('event.data?.type === "SKIP_WAITING"') || worker.includes("install\", (event) => {\n  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(PUBLIC_ASSETS)));\n  self.skipWaiting()")) throw new Error("Service worker activation must require an explicit update action");
+if (!worker.includes("key.startsWith(CACHE_PREFIX)")) throw new Error("Service worker must delete only outdated app-shell caches");
 
 const layout = readFileSync("app/layout.tsx", "utf8");
 if (!layout.includes('manifest: "/manifest.webmanifest"') || !layout.includes("appleWebApp")) throw new Error("PWA metadata is incomplete");
+if (!layout.includes("<PwaUpdate />")) throw new Error("PWA update coordinator is not mounted");
+const release = readFileSync("lib/release.ts", "utf8");
+if (!release.includes("RELEASES") || !release.includes('version: "1.2"') || !release.includes('name: "Smooth Updates"')) throw new Error("Central release metadata is incomplete");
 console.log("PWA static safety checks passed.");

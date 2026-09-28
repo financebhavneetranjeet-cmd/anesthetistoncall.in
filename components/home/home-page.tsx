@@ -19,11 +19,11 @@ import {
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { EmergencyAvailabilityMap } from "@/components/home/emergency-availability-map";
+import { CURRENT_RELEASE } from "@/lib/release";
 
 type Account = { fullName: string; role: string; verified: boolean };
 type EmergencyAvailableAnaesthetist = { status: "Available Now"; availableUntil: string; approximateLocation: { latitude: number; longitude: number; precision: "approximate" } | null; ranking: number; rating: number | null; ratingCount: number };
 type EmergencyAvailabilityResponse = { count: number; anaesthetists: EmergencyAvailableAnaesthetist[]; error?: { message?: string } };
-const DISPLAY_VERSION = "1.1";
 
 export function HomePage({ account, chatgptName, initialAvailabilityCount }: { account: Account | null; chatgptName: string | null; initialAvailabilityCount: number }) {
   const [joinOpen, setJoinOpen] = useState(false);
@@ -67,7 +67,8 @@ export function HomePage({ account, chatgptName, initialAvailabilityCount }: { a
       : account
         ? "/cases"
         : "/login";
-  return <main className="min-h-dvh bg-white pb-[calc(6rem+env(safe-area-inset-bottom))] text-slate-950 sm:pb-10">
+  return <main className="relative min-h-dvh bg-white pb-[calc(6rem+env(safe-area-inset-bottom))] text-slate-950 sm:pb-10">
+    <span className="absolute right-3 top-1 z-10 text-[.68rem] font-medium text-slate-400 sm:right-4" aria-label={`Version ${CURRENT_RELEASE.version}, ${CURRENT_RELEASE.name}`}>Version {CURRENT_RELEASE.version}</span>
     <header className="border-b border-slate-200 bg-white"><div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3.5 sm:px-6"><Link className="flex min-w-0 items-center gap-3" href="/"><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-blue-700 text-2xl font-black text-white">+</span><span className="min-w-0"><strong className="block text-lg leading-tight">Anesthetist on Call</strong><small className="block text-slate-500">Amritsar’s Network of Qualified Anaesthetists</small></span></Link><nav className="hidden items-center gap-1 sm:flex"><Link href="/cases" className="rounded-lg px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100">Cases</Link><Link href="/availability" className="rounded-lg px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100">Availability</Link><Link href="/members" className="rounded-lg px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100">Members</Link><Button asChild variant="outline" className="ml-2 rounded-xl"><Link href="/login">{account ? account.fullName : "Login"}</Link></Button></nav></div></header>
 
     <section className="border-b border-slate-100 bg-gradient-to-b from-blue-50/70 to-white"><div className="mx-auto max-w-6xl px-4 py-14 text-center sm:px-6 sm:py-20 lg:py-24"><button type="button" onClick={() => { setAvailabilityOpen(true); if (account?.verified) void loadAvailability(); }} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-blue-200 bg-white px-3.5 py-1.5 text-sm font-semibold text-blue-800 shadow-sm transition hover:border-blue-400 hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"><Clock3 className="size-4" />Anaesthetists Available for Emergency Now ({availability.count})</button><h1 className="mx-auto mt-6 max-w-4xl text-balance text-4xl font-bold tracking-tight text-slate-950 sm:text-5xl lg:text-6xl">Need an Anaesthetist for Your Case?</h1><p className="mx-auto mt-5 max-w-2xl text-lg leading-8 text-slate-600 sm:text-xl">Find verified anaesthetists who are available when you need them. (Registered in Punjab Medical Council)</p><div className="mx-auto mt-9 grid max-w-lg gap-3 sm:grid-cols-2"><Button asChild size="lg" className="min-h-13 rounded-xl bg-blue-700 text-base hover:bg-blue-800"><Link href="/cases/new"><Building2 />Post a Case</Link></Button><Button asChild size="lg" variant="outline" className="min-h-13 rounded-xl border-slate-300 bg-white text-base text-slate-800 hover:bg-slate-50"><Link href="/cases"><Stethoscope />View Available Cases</Link></Button></div><p className="mt-5 text-sm text-slate-500">{account ? `Signed in as ${account.fullName} · ${roleLabel(account.role)}` : chatgptName ? `ChatGPT account recognised as ${chatgptName}. Mobile verification is required for platform access.` : "Secure access through mobile OTP and professional verification."}</p></div></section>
@@ -76,8 +77,7 @@ export function HomePage({ account, chatgptName, initialAvailabilityCount }: { a
 
     <section className="border-y border-slate-200 bg-slate-50"><div className="mx-auto max-w-6xl px-4 py-10 sm:px-6"><h2 className="text-center text-xl font-bold">Built for simple, trusted coordination</h2><div className="mt-7 grid gap-3 sm:grid-cols-2 lg:grid-cols-4"><TrustPoint title="Verified professionals" /><TrustPoint title="Simple case posting" /><TrustPoint title="Availability-based response" /><TrustPoint title="Hospital chooses" /></div><div className="mt-8 flex flex-wrap justify-center gap-3"><Button variant="outline" className="rounded-xl bg-white" onClick={() => setJoinOpen(true)}><Stethoscope />Join the network</Button><Button asChild variant="ghost" className="rounded-xl"><Link href="/members">View registered members<ArrowRight /></Link></Button></div></div></section>
 
-    <footer className="mx-auto flex max-w-6xl items-center justify-between px-4 pt-5 sm:px-6">
-      <span className="text-xs text-slate-500">Version {DISPLAY_VERSION}</span>
+    <footer className="mx-auto flex max-w-6xl items-center justify-end px-4 pt-5 sm:px-6">
       <Link href="/admin" className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-500 transition hover:bg-slate-200/70 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2" aria-label="Open Admin Panel">
         <LockKeyhole className="size-3.5" aria-hidden="true" /> Admin
       </Link>

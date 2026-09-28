@@ -32,7 +32,7 @@ export function PwaInstall() {
       setInstalled(isStandalone());
     });
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => undefined);
+      navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" }).catch(() => undefined);
     }
 
     const capture = (event: Event) => {
