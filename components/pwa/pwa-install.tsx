@@ -41,6 +41,7 @@ export function PwaInstall() {
   const [iosSafari, setIosSafari] = useState(false);
   const [copied, setCopied] = useState(false);
   const [installing, setInstalling] = useState(false);
+  const [androidChrome, setAndroidChrome] = useState(false);
 
   useEffect(() => {
     const initialise = window.requestAnimationFrame(() => {
@@ -48,6 +49,7 @@ export function PwaInstall() {
       setIos(isIosDevice());
       setInAppBrowser(isInAppBrowser());
       setIosSafari(isIosSafari());
+      setAndroidChrome(/Android/i.test(navigator.userAgent) && /Chrome\//i.test(navigator.userAgent) && !isInAppBrowser());
       setInstalled(isStandalone());
     });
     if ("serviceWorker" in navigator) {
@@ -109,6 +111,9 @@ export function PwaInstall() {
     window.setTimeout(() => setCopied(false), 2500);
   }
 
+  const chromeIntent = typeof window === "undefined" ? "#" :
+    `intent://${window.location.host}${window.location.pathname}${window.location.search}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(window.location.href)};end`;
+
   return <>
     <button type="button" onClick={() => void install()} disabled={installing} className="fixed right-3 bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-50 inline-flex min-h-11 items-center gap-2 rounded-full bg-[#0b3159] px-4 py-2 text-sm font-bold text-white shadow-lg ring-1 ring-white/30 disabled:opacity-60 sm:hidden" aria-haspopup="dialog">
       <Download className="size-4" aria-hidden="true" /> {installing ? "Opening…" : "Install App"}
@@ -129,7 +134,9 @@ export function PwaInstall() {
             <p role="status" aria-live="polite" className="text-center text-sm leading-5 text-slate-600">{inAppBrowser ? "If Safari does not open, copy the link, open Safari, and paste it in the address bar." : "If you are already in Safari, continue with the Share steps below. Otherwise copy the link and paste it into Safari."}</p>
           </div>}
           {!iosSafari && <ol className="mt-5 space-y-3 rounded-xl bg-blue-50 p-4 text-sm font-semibold text-blue-950"><li className="flex gap-3"><Share className="size-5 shrink-0" />1. Open this page in Safari, then tap Share.</li><li>2. Tap Add to Home Screen.</li><li>3. Tap Add.</li></ol>}
-        </> : prompt ? <button type="button" onClick={() => void install()} disabled={installing} className="mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#0b3159] px-4 py-3 text-sm font-bold text-white disabled:opacity-60"><Download className="size-5" /> Install App</button> : <div className="mt-5 space-y-3 rounded-xl bg-blue-50 p-4 text-sm leading-6 text-blue-950"><p>Open this site in Chrome. If Chrome offers installation, use its menu to add the app to your home screen.</p><p>If the option is missing, update Chrome and reload this page. The install prompt may take a moment to become available.</p></div>}
+        </> : prompt ? <button type="button" onClick={() => void install()} disabled={installing} className="mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#0b3159] px-4 py-3 text-sm font-bold text-white disabled:opacity-60"><Download className="size-5" /> Install App</button> : <div className="mt-5 space-y-3 rounded-xl bg-blue-50 p-4 text-sm leading-6 text-blue-950">
+          {inAppBrowser ? <><p>Open this page in Android Chrome to install the app.</p><a href={chromeIntent} className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#0b3159] px-4 py-3 font-bold text-white"><ExternalLink className="size-5" /> Open in Chrome</a><button type="button" onClick={() => void copyInstallLink()} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-3 font-bold text-slate-900">{copied ? "Link copied" : "Copy Link"}</button><p>If Chrome does not open, copy the link and paste it into Chrome.</p></> : <><p>{androidChrome ? "Chrome has not offered an install prompt for this page yet." : "Open this page in Android Chrome to install the app."} In Chrome, check the three-dot menu for “Install app” or “Add to Home screen.”</p><p>If neither appears, reload the page in Chrome, make sure Chrome is up to date, and check whether the app is already installed. Chrome decides when its install option is available.</p><button type="button" onClick={() => void copyInstallLink()} className="flex min-h-12 w-full items-center justify-center rounded-xl border border-slate-300 bg-white px-4 py-3 font-bold text-slate-900">{copied ? "Link copied" : "Copy Link"}</button></>}
+        </div>}
       </section>
     </div>}
   </>;
