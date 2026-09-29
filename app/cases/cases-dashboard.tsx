@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "@/components/native-link";
 import { CaseResponderMap } from "./case-responder-map";
 import { NotificationBell } from "@/components/notifications/notification-bell";
+import { DashboardChoices } from "@/components/auth/dashboard-choices";
 
 type CaseItem = {
   id: string;
@@ -48,10 +49,12 @@ export function CasesDashboard({
   role,
   approved,
   viewerUserId,
+  dualDashboard,
 }: {
   role: string;
   approved: boolean;
   viewerUserId: string;
+  dualDashboard: boolean;
 }) {
   const [items, setItems] = useState<CaseItem[]>([]);
   const [responses, setResponses] = useState<Record<string, ResponseItem[]>>(
@@ -105,6 +108,7 @@ export function CasesDashboard({
   return (
     <main className="min-h-dvh bg-slate-50 px-3 py-5 sm:px-4 sm:py-8">
       <div className="mx-auto max-w-5xl">
+        {dualDashboard && <div className="mb-5"><DashboardChoices roles={["anesthetist", "admin"]} currentRole={role} /></div>}
         <header className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <p className="text-sm font-semibold text-blue-700">

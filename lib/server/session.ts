@@ -21,6 +21,17 @@ export async function createSession(userId: string): Promise<void> {
   jar.set(COOKIE_NAME, token, { httpOnly: true, secure: true, sameSite: "lax", path: "/", expires });
 }
 
+export async function switchSessionUser(userId: string): Promise<boolean> {
+  if (!env.DB) return false;
+  const token = (await cookies()).get(COOKIE_NAME)?.value;
+  if (!token) return false;
+  const result = await env.DB.prepare(`UPDATE sessions SET user_id = ? WHERE token_hash = ?
+    AND datetime(expires_at) > CURRENT_TIMESTAMP
+    AND EXISTS (SELECT 1 FROM users WHERE id = sessions.user_id AND account_status = 'active' AND status != 'suspended')`)
+    .bind(userId, await sha256(token)).run();
+  return Boolean(result.meta.changes);
+}
+
 export type SessionUser = { id: string; mobile: string; fullName: string; role: string; status: string; accountStatus: "active" | "suspended" | "blocked"; hospitalId: string | null; hospitalApprovalStatus: string | null; clinicianId: string | null; clinicianVerificationStatus: string | null };
 
 export function hasActiveAccount(user: SessionUser | null): user is SessionUser {

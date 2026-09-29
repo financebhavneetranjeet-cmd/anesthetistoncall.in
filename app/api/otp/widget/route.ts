@@ -4,6 +4,7 @@ import { mobileSchema } from "@/lib/auth/otp";
 import { jsonError, jsonOk } from "@/lib/server/http";
 import { createSession } from "@/lib/server/session";
 import { findLoginUser, loginAllowed, loginDeniedMessage, postLoginDestination } from "@/lib/server/login";
+import { dashboardAccounts } from "@/lib/server/dashboard-access";
 
 const schema = z.object({ mobile: mobileSchema, purpose: z.enum(["login", "registration"]), role: z.enum(["hospital", "anesthetist", "surgeon"]).optional(), accessToken: z.string().min(20).max(12000).refine(value => value.split(".").length === 3) }).refine(value => value.purpose !== "login" || Boolean(value.role), { message: "Choose the account role to sign in." });
 
@@ -73,7 +74,11 @@ export async function POST(request: Request) {
     const expiresAt = new Date(Date.now() + 15 * 60000).toISOString();
     const inserted = await env.DB.prepare("INSERT OR IGNORE INTO otp_challenges (id, mobile, purpose, status, attempt_count, expires_at, verified_at, consumed_at) VALUES (?, ?, ?, 'verified', 0, ?, CURRENT_TIMESTAMP, ?)").bind(id, mobile, challengePurpose, expiresAt, user ? new Date().toISOString() : null).run();
     if (!inserted.meta.changes) return jsonError("This verification has already been used. Please verify again.", 409, "OTP_ALREADY_USED");
-    if (user) { await createSession(user.id); return jsonOk({ redirectTo: postLoginDestination(user) }); }
+    if (user) {
+      const accounts = await dashboardAccounts({ mobile, role: user.role });
+      await createSession(user.id);
+      return jsonOk({ redirectTo: accounts.admin && accounts.anesthetist ? "/choose-dashboard" : postLoginDestination(user) });
+    }
     return jsonOk({ challengeId: id, mobile, registrationRequired: purpose === "login", redirectTo: purpose === "login" ? "/register/choose-role" : undefined });
   } catch (error) {
     console.error("MSG91 access-token verification failed", error instanceof Error ? error.name : "unknown_error");
