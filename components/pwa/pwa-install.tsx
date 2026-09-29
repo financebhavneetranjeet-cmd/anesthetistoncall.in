@@ -40,6 +40,7 @@ export function PwaInstall() {
   const [inAppBrowser, setInAppBrowser] = useState(false);
   const [iosSafari, setIosSafari] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [installing, setInstalling] = useState(false);
 
   useEffect(() => {
     const initialise = window.requestAnimationFrame(() => {
@@ -57,7 +58,7 @@ export function PwaInstall() {
       event.preventDefault();
       setPrompt(event as InstallPromptEvent);
     };
-    const finish = () => { setInstalled(true); setOpen(false); setPrompt(null); };
+    const finish = () => { setInstalled(true); setOpen(false); setPrompt(null); setInstalling(false); };
     window.addEventListener("beforeinstallprompt", capture);
     window.addEventListener("appinstalled", finish);
     return () => {
@@ -74,10 +75,19 @@ export function PwaInstall() {
     // supported Share -> Add to Home Screen instructions instead.
     if (ios) { setOpen(true); return; }
     if (!prompt) { setOpen(true); return; }
-    await prompt.prompt();
-    const choice = await prompt.userChoice;
-    if (choice.outcome === "accepted") setInstalled(true);
-    setPrompt(null);
+    setInstalling(true);
+    try {
+      await prompt.prompt();
+      const choice = await prompt.userChoice;
+      // The appinstalled event is the authoritative confirmation of installation.
+      if (choice.outcome === "accepted") setOpen(false);
+      setPrompt(null); // A deferred prompt can only be used once.
+    } catch {
+      setPrompt(null);
+      setOpen(true);
+    } finally {
+      setInstalling(false);
+    }
   }
 
   async function copyInstallLink() {
@@ -100,12 +110,12 @@ export function PwaInstall() {
   }
 
   return <>
-    <button type="button" onClick={() => void install()} className="fixed right-3 bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-50 inline-flex min-h-11 items-center gap-2 rounded-full bg-[#0b3159] px-4 py-2 text-sm font-bold text-white shadow-lg ring-1 ring-white/30 sm:hidden" aria-haspopup="dialog">
-      <Download className="size-4" aria-hidden="true" /> Install App
+    <button type="button" onClick={() => void install()} disabled={installing} className="fixed right-3 bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-50 inline-flex min-h-11 items-center gap-2 rounded-full bg-[#0b3159] px-4 py-2 text-sm font-bold text-white shadow-lg ring-1 ring-white/30 disabled:opacity-60 sm:hidden" aria-haspopup="dialog">
+      <Download className="size-4" aria-hidden="true" /> {installing ? "Opening…" : "Install App"}
     </button>
     {open && <div className="fixed inset-0 z-[70] grid place-items-end bg-slate-950/50 p-3 sm:place-items-center" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setOpen(false); }}>
       <section role="dialog" aria-modal="true" aria-labelledby="install-title" className="w-full max-w-md rounded-2xl bg-white p-5 text-slate-950 shadow-2xl">
-        <div className="flex items-start justify-between gap-4"><div><h2 id="install-title" className="text-xl font-bold">Install Anesthetist on Call</h2><p className="mt-1 text-sm leading-6 text-slate-600">{ios ? "On iPhone or iPad, use Safari’s Add to Home Screen option." : "Use your browser menu to install this app on your home screen."}</p></div><button type="button" onClick={() => setOpen(false)} className="grid size-11 shrink-0 place-items-center rounded-full hover:bg-slate-100" aria-label="Close install instructions"><X className="size-5" /></button></div>
+        <div className="flex items-start justify-between gap-4"><div><h2 id="install-title" className="text-xl font-bold">Install Anesthetist on Call</h2><p className="mt-1 text-sm leading-6 text-slate-600">{ios ? "On iPhone or iPad, use Safari’s Add to Home Screen option." : prompt ? "Install the app on your home screen." : "Installation is not available directly in this browser right now."}</p></div><button type="button" onClick={() => setOpen(false)} className="grid size-11 shrink-0 place-items-center rounded-full hover:bg-slate-100" aria-label="Close install instructions"><X className="size-5" /></button></div>
         {ios ? <>
           {iosSafari ? <div className="mt-5 rounded-xl bg-blue-50 p-4 text-center text-base font-semibold leading-7 text-blue-950" data-ios-safari-install-guide>
             Tap the Share button → Add to Home Screen → Add.
@@ -119,7 +129,7 @@ export function PwaInstall() {
             <p role="status" aria-live="polite" className="text-center text-sm leading-5 text-slate-600">{inAppBrowser ? "If Safari does not open, copy the link, open Safari, and paste it in the address bar." : "If you are already in Safari, continue with the Share steps below. Otherwise copy the link and paste it into Safari."}</p>
           </div>}
           {!iosSafari && <ol className="mt-5 space-y-3 rounded-xl bg-blue-50 p-4 text-sm font-semibold text-blue-950"><li className="flex gap-3"><Share className="size-5 shrink-0" />1. Open this page in Safari, then tap Share.</li><li>2. Tap Add to Home Screen.</li><li>3. Tap Add.</li></ol>}
-        </> : <p className="mt-5 rounded-xl bg-blue-50 p-4 text-sm text-blue-950">Open the browser menu and choose Install app or Add to Home screen.</p>}
+        </> : prompt ? <button type="button" onClick={() => void install()} disabled={installing} className="mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#0b3159] px-4 py-3 text-sm font-bold text-white disabled:opacity-60"><Download className="size-5" /> Install App</button> : <div className="mt-5 space-y-3 rounded-xl bg-blue-50 p-4 text-sm leading-6 text-blue-950"><p>Open this site in Chrome. If Chrome offers installation, use its menu to add the app to your home screen.</p><p>If the option is missing, update Chrome and reload this page. The install prompt may take a moment to become available.</p></div>}
       </section>
     </div>}
   </>;
