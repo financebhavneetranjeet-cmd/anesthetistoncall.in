@@ -4,6 +4,7 @@ import { mobileSchema } from "@/lib/auth/otp";
 import { isUserRole } from "@/lib/auth/roles";
 import { jsonError, jsonOk } from "@/lib/server/http";
 import { createSession } from "@/lib/server/session";
+import { notifyAdminsOfRegistration } from "@/lib/server/web-push";
 
 const schema = z.object({ challengeId: z.string().uuid(), fullName: z.string().trim().min(2).max(100), mobile: mobileSchema, email: z.string().trim().email().optional().or(z.literal("")), role: z.enum(["anesthetist", "surgeon"]), stateCouncil: z.string().trim().min(3).max(100), registrationNumber: z.string().trim().min(3).max(50), qualification: z.string().trim().min(2).max(120), city: z.literal("Amritsar") });
 
@@ -24,6 +25,9 @@ export async function POST(request: Request) {
     env.DB.prepare("INSERT INTO clinician_profiles (id, user_id, state_council, registration_number, qualification, city, verification_status, availability_status) VALUES (?, ?, ?, ?, ?, 'Amritsar', 'pending', 'unavailable')").bind(clinicianId, userId, data.stateCouncil, data.registrationNumber, data.qualification),
     env.DB.prepare("UPDATE otp_challenges SET consumed_at = CURRENT_TIMESTAMP WHERE id = ?").bind(challenge.id),
   ]);
+  console.info("Registration saved", { registrationId: clinicianId, role: data.role });
+  try { await notifyAdminsOfRegistration({ id: clinicianId, role: data.role, name: data.fullName }); }
+  catch (error) { console.error("Admin registration push failed", { registrationId: clinicianId, reason: error instanceof Error ? error.name : "UNKNOWN" }); }
   await createSession(userId);
   return jsonOk({ clinician: { id: clinicianId, verificationStatus: "pending" } }, 201);
 }

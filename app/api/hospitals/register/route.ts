@@ -4,6 +4,7 @@ import { mobileSchema } from "@/lib/auth/otp";
 import { jsonError, jsonOk } from "@/lib/server/http";
 import { createSession } from "@/lib/server/session";
 import { getVerifiedHospitalPlace, GooglePlacesError } from "@/lib/server/google-places";
+import { notifyAdminsOfRegistration } from "@/lib/server/web-push";
 
 const registrationSchema = z.object({
   challengeId: z.string().uuid(),
@@ -121,6 +122,9 @@ export async function POST(request: Request) {
       "UPDATE otp_challenges SET consumed_at = CURRENT_TIMESTAMP WHERE id = ?",
     ).bind(challenge.id),
   ]);
+  console.info("Registration saved", { registrationId: hospitalId, role: data.facilityType });
+  try { await notifyAdminsOfRegistration({ id: hospitalId, role: data.facilityType, name: data.hospitalName }); }
+  catch (error) { console.error("Admin registration push failed", { registrationId: hospitalId, reason: error instanceof Error ? error.name : "UNKNOWN" }); }
   await createSession(userId);
   return jsonOk(
     {
