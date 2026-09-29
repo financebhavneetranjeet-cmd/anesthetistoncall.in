@@ -1,7 +1,7 @@
 import { env } from "cloudflare:workers";
 import { z } from "zod";
 import { jsonError, jsonOk } from "@/lib/server/http";
-import { getSessionUser, isVerifiedPlatformUser } from "@/lib/server/session";
+import { getSessionUser, hasActiveAccount } from "@/lib/server/session";
 
 const subscriptionSchema = z.object({
   endpoint: z.string().url().max(2048),
@@ -14,7 +14,8 @@ const subscriptionSchema = z.object({
 
 async function currentUser() {
   const user = await getSessionUser();
-  return isVerifiedPlatformUser(user) ? user : null;
+  // A pending member must be able to subscribe before their approval event.
+  return hasActiveAccount(user) ? user : null;
 }
 
 export async function GET() {
@@ -33,7 +34,7 @@ export async function GET() {
 export async function POST(request: Request) {
   if (!env.DB) return jsonError("Database unavailable.", 503);
   const user = await currentUser();
-  if (!user) return jsonError("Sign in with a verified account first.", 401, "AUTH_REQUIRED");
+  if (!user) return jsonError("Sign in first.", 401, "AUTH_REQUIRED");
   const parsed = subscriptionSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return jsonError("Invalid push subscription.", 400, "INVALID_SUBSCRIPTION");
   const { endpoint, keys } = parsed.data;

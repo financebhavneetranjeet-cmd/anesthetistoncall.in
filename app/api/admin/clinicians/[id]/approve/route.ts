@@ -3,6 +3,7 @@ import { isAdmin } from "@/lib/server/admin";
 import { jsonError, jsonOk } from "@/lib/server/http";
 import { recordAdminAudit } from "@/lib/server/audit";
 import { z } from "zod";
+import { sendWebPush } from "@/lib/server/web-push";
 
 export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
   if (!await isAdmin()) return jsonError("Admin access required.", 403, "ADMIN_REQUIRED");
@@ -24,5 +25,15 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     env.DB.prepare("UPDATE users SET status = 'verified', updated_at = CURRENT_TIMESTAMP WHERE id = ? AND status='pending'").bind(clinician.userId),
   ]);
   await recordAdminAudit("clinician_approved", "clinician", id);
+  const noticeId = `clinician-approved:${id}`;
+  const title = "Account approved";
+  const body = "Your clinical account has been approved. You can now use your dashboard.";
+  await env.DB.prepare("INSERT OR IGNORE INTO notifications(id,user_id,kind,title,body,dedupe_key) VALUES(?,?,'clinician_approved',?,?,?)")
+    .bind(noticeId, clinician.userId, title, body, noticeId).run();
+  try {
+    await sendWebPush(clinician.userId, { title, body, url: "/cases", tag: noticeId }, noticeId);
+  } catch (error) {
+    console.error("Clinician approval push failed", error instanceof Error ? error.name : "unknown_error");
+  }
   return jsonOk({ clinician: { id, verificationStatus: "verified", pmcVerificationStatus: pmcStatus } });
 }

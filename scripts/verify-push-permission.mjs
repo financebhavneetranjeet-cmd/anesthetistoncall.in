@@ -8,7 +8,7 @@ const worker = readFileSync("public/sw.js", "utf8");
 
 for (const marker of ["isStandalone()", 'Notification.permission === "denied"', 'Notification.permission === "default"', 'Notification.permission === "granted"', "Enable in Settings", "pushManager.getSubscription()", "isCriticalFlow()"])
   assert.ok(component.includes(marker), `permission flow missing ${marker}`);
-for (const marker of ["getSessionUser", "isVerifiedPlatformUser", "ON CONFLICT(endpoint)", "user_id = ? AND endpoint = ?", "https:"])
+for (const marker of ["getSessionUser", "hasActiveAccount", "ON CONFLICT(endpoint)", "user_id = ? AND endpoint = ?", "https:"])
   assert.ok(route.includes(marker), `subscription API missing ${marker}`);
 for (const marker of ['self.addEventListener("push"', 'self.addEventListener("notificationclick"', "showNotification"])
   assert.ok(worker.includes(marker), `service worker missing ${marker}`);
