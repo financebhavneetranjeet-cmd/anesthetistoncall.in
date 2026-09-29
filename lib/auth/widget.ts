@@ -16,7 +16,7 @@ declare global {
   interface Window {
     initSendOTP?: (config: WidgetConfig) => void;
     sendOtp?: (identifier: string, success?: ProviderCallback, failure?: ProviderCallback) => void;
-    retryOtp?: (channel: string | null, success?: ProviderCallback, failure?: ProviderCallback) => void;
+    retryOtp?: (channel: string, success?: ProviderCallback, failure?: ProviderCallback) => void;
     verifyOtp?: (otp: string, success?: ProviderCallback, failure?: ProviderCallback) => void;
   }
 }
@@ -154,7 +154,7 @@ function providerCall(invoke: (success: ProviderCallback, failure: ProviderCallb
       finished = true;
       providerOperationActive = false;
       window.clearTimeout(timer);
-      if (failed) reject(data);
+      if (failed || providerReportedFailure(data)) reject(data);
       else resolve(data);
     };
     try {
@@ -163,6 +163,13 @@ function providerCall(invoke: (success: ProviderCallback, failure: ProviderCallb
       finish(error, true);
     }
   });
+}
+
+function providerReportedFailure(data: unknown) {
+  if (!data || typeof data !== "object") return false;
+  const result = data as Record<string, unknown>;
+  return result.type === "error" || result.type === "failure" ||
+    result.status === "error" || result.status === "failed" || result.success === false;
 }
 
 export async function sendMobileOtp(mobile: string) {
@@ -174,7 +181,8 @@ export async function sendMobileOtp(mobile: string) {
 
 export async function resendMobileOtp() {
   if (!window.retryOtp) throw new Error("OTP_SERVICE_UNAVAILABLE");
-  await providerCall((success, failure) => window.retryOtp!(null, success, failure));
+  // MSG91's custom widget requires the SMS channel code on every retry.
+  await providerCall((success, failure) => window.retryOtp!("11", success, failure));
 }
 
 function accessToken(data: unknown): string {
