@@ -36,6 +36,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
+      <head><script src="/pwa-bootstrap.js" /></head>
       <body className="min-w-0 overflow-x-hidden antialiased">{children}<PwaInstall /><NotificationPermission /><PwaUpdate /></body>
     </html>
   );
