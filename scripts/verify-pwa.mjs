@@ -5,7 +5,16 @@ for (const key of ["name", "short_name", "start_url", "scope", "display", "theme
   if (!manifest[key]) throw new Error(`PWA manifest is missing ${key}`);
 }
 if (manifest.display !== "standalone") throw new Error("PWA must use standalone display mode");
-for (const icon of manifest.icons) if (!existsSync(`public${icon.src}`)) throw new Error(`Missing icon: ${icon.src}`);
+if (manifest.id !== "/" || manifest.start_url !== "/" || manifest.scope !== "/") throw new Error("PWA identity and scope must remain at the origin root");
+for (const size of ["192x192", "512x512"]) {
+  if (!manifest.icons.some(icon => icon.sizes === size && (icon.purpose || "any").split(" ").includes("any"))) throw new Error(`Missing general-purpose ${size} icon`);
+}
+if (!manifest.icons.some(icon => icon.purpose === "maskable")) throw new Error("Missing maskable icon");
+for (const icon of manifest.icons) {
+  if (!existsSync(`public${icon.src}`)) throw new Error(`Missing icon: ${icon.src}`);
+  const png = readFileSync(`public${icon.src}`);
+  if (png.subarray(1, 4).toString() !== "PNG" || `${png.readUInt32BE(16)}x${png.readUInt32BE(20)}` !== icon.sizes) throw new Error(`Incorrect PNG dimensions: ${icon.src}`);
+}
 
 const worker = readFileSync("public/sw.js", "utf8");
 const cachedAssets = worker.slice(worker.indexOf("const PUBLIC_ASSETS"), worker.indexOf("];", worker.indexOf("const PUBLIC_ASSETS")) + 2);

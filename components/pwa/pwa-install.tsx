@@ -29,7 +29,7 @@ function isInAppBrowser() {
   const userAgent = navigator.userAgent;
   const knownInApp = /ChatGPT|WhatsApp|FBAN|FBAV|Instagram|Line\/|LinkedInApp|MicroMessenger|GSA\/|Twitter/i.test(userAgent);
   const iosNonSafari = isIosDevice() && !/Version\/[\d.]+.*Safari/i.test(userAgent);
-  return knownInApp || iosNonSafari;
+  return knownInApp || iosNonSafari || /; wv\)|\bwv\b/i.test(userAgent);
 }
 
 function isIosSafari() {
@@ -47,11 +47,12 @@ export function PwaInstall() {
   const [iosSafari, setIosSafari] = useState(false);
   const [copied, setCopied] = useState(false);
   const [installing, setInstalling] = useState(false);
+  const [workerError, setWorkerError] = useState(false);
   
 
   useEffect(() => {
     const initialise = window.requestAnimationFrame(() => {
-      setMobile(window.matchMedia("(max-width: 639px), (pointer: coarse)").matches);
+      setMobile(/Android/i.test(navigator.userAgent) || isIosDevice() || window.matchMedia("(max-width: 639px), (pointer: coarse)").matches);
       setIos(isIosDevice());
       setInAppBrowser(isInAppBrowser());
       setIosSafari(isIosSafari());
@@ -59,11 +60,15 @@ export function PwaInstall() {
       setPrompt(window.__aocInstall?.prompt ?? null);
     });
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" }).catch(() => undefined);
+      navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" }).catch((error) => {
+        console.error("PWA service-worker registration failed", error);
+        setWorkerError(true);
+      });
     }
 
     const capture = (event: Event) => {
       event.preventDefault();
+      if (window.__aocInstall) window.__aocInstall.prompt = event as InstallPromptEvent;
       setPrompt(event as InstallPromptEvent);
     };
     const syncEarlyPrompt = () => {
@@ -90,7 +95,7 @@ export function PwaInstall() {
     // supported Share -> Add to Home Screen instructions instead.
     if (ios) { setOpen(true); return; }
     const availablePrompt = window.__aocInstall?.prompt ?? prompt;
-    if (!availablePrompt) { if (inAppBrowser) window.location.href = chromeIntent; return; }
+    if (!availablePrompt) { setOpen(true); return; }
     // Consume before invoking: a prompt is single-use, including dismissal.
     if (window.__aocInstall) window.__aocInstall.prompt = null;
     setPrompt(null);
@@ -103,7 +108,7 @@ export function PwaInstall() {
       setPrompt(null); // A deferred prompt can only be used once.
     } catch {
       setPrompt(null);
-      setOpen(false);
+      setOpen(true);
     } finally {
       setInstalling(false);
     }
@@ -132,8 +137,8 @@ export function PwaInstall() {
     `intent://${window.location.host}${window.location.pathname}${window.location.search}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(window.location.href)};end`;
 
   return <>
-    <button type="button" onClick={() => void install()} disabled={installing || (!ios && !inAppBrowser && !prompt)} className="fixed right-3 bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-50 inline-flex min-h-11 items-center gap-2 rounded-full bg-[#0b3159] px-4 py-2 text-sm font-bold text-white shadow-lg ring-1 ring-white/30 disabled:opacity-60 sm:hidden" aria-haspopup="dialog">
-      <Download className="size-4" aria-hidden="true" /> {installing ? "Opening…" : !ios && !inAppBrowser && !prompt ? "Waiting for install…" : "Install App"}
+    <button type="button" onClick={() => void install()} disabled={installing} className="fixed right-3 bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-50 inline-flex min-h-11 items-center gap-2 rounded-full bg-[#0b3159] px-4 py-2 text-sm font-bold text-white shadow-lg ring-1 ring-white/30 disabled:opacity-60" aria-haspopup="dialog">
+      <Download className="size-4" aria-hidden="true" /> {installing ? "Opening…" : "Install App"}
     </button>
     {open && <div className="fixed inset-0 z-[70] grid place-items-end bg-slate-950/50 p-3 sm:place-items-center" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setOpen(false); }}>
       <section role="dialog" aria-modal="true" aria-labelledby="install-title" className="w-full max-w-md rounded-2xl bg-white p-5 text-slate-950 shadow-2xl">
@@ -152,7 +157,12 @@ export function PwaInstall() {
           </div>}
           {!iosSafari && <ol className="mt-5 space-y-3 rounded-xl bg-blue-50 p-4 text-sm font-semibold text-blue-950"><li className="flex gap-3"><Share className="size-5 shrink-0" />1. Open this page in Safari, then tap Share.</li><li>2. Tap Add to Home Screen.</li><li>3. Tap Add.</li></ol>}
         </> : prompt ? <button type="button" onClick={() => void install()} disabled={installing} className="mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#0b3159] px-4 py-3 text-sm font-bold text-white disabled:opacity-60"><Download className="size-5" /> Install App</button> : <div className="mt-5 space-y-3 rounded-xl bg-blue-50 p-4 text-sm leading-6 text-blue-950">
-          {inAppBrowser ? <><p>Open this page in Android Chrome to install the app.</p><a href={chromeIntent} className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#0b3159] px-4 py-3 font-bold text-white"><ExternalLink className="size-5" /> Open in Chrome</a><button type="button" onClick={() => void copyInstallLink()} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-3 font-bold text-slate-900">{copied ? "Link copied" : "Copy Link"}</button><p>If Chrome does not open, copy the link and paste it into Chrome.</p></> : <p role="status">Waiting for Chrome to enable installation.</p>}
+          {inAppBrowser ? <><p>Open this page in Android Chrome to install the app.</p><a href={chromeIntent} className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#0b3159] px-4 py-3 font-bold text-white"><ExternalLink className="size-5" /> Open in Chrome</a><button type="button" onClick={() => void copyInstallLink()} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-3 font-bold text-slate-900">{copied ? "Link copied" : "Copy Link"}</button><p>If Chrome does not open, copy the link and paste it into Chrome.</p></> : <>
+            <p role="status">{workerError ? "App setup could not finish. Check your connection and reopen this page in Chrome." : "Chrome has not offered direct installation in this tab yet."}</p>
+            <p>In a normal Chrome tab, tap the three-dot menu. If you see Install app or Add to Home screen, select it and follow Chrome’s steps.</p>
+            <p>If neither option appears, check whether the app is already installed, leave Incognito mode, and open this link directly in Chrome. Chrome decides when installation is available; this button cannot force it.</p>
+            <button type="button" onClick={() => void copyInstallLink()} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-3 font-bold text-slate-900">{copied ? "Link copied" : "Copy Link"}</button>
+          </>}
         </div>}
       </section>
     </div>}
