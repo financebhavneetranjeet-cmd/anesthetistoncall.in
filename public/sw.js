@@ -57,6 +57,12 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
+  // Refresh install metadata; do not indefinitely reuse the precached manifest.
+  if (url.pathname === "/manifest.webmanifest") {
+    event.respondWith(fetch(request, { cache: "no-cache" }).catch(() => caches.match(request)));
+    return;
+  }
+
   if (PUBLIC_ASSETS.includes(url.pathname)) {
     event.respondWith(caches.match(request).then((cached) => cached || fetch(request)));
   }
