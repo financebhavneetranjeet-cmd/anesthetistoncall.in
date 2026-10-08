@@ -1,5 +1,6 @@
 import { env } from "cloudflare:workers";
 import { z } from "zod";
+import { validateAvailabilityRange } from "@/lib/availability-time";
 import {
   getSessionUser,
   isVerifiedClinician,
@@ -8,7 +9,7 @@ import {
 import { jsonError, jsonOk } from "@/lib/server/http";
 const slot = z.object({
   id: z.string().uuid().optional(),
-  status: z.enum(["available", "unavailable", "tentative"]),
+  status: z.enum(["available", "unavailable"]),
   startAt: z.string().datetime(),
   endAt: z.string().datetime(),
   preferredArea: z.string().trim().max(120).optional(),
@@ -51,11 +52,8 @@ export async function POST(req: Request) {
     return jsonError("Verified anaesthetist access required.", 403);
   const p = slot.safeParse(await req.json().catch(() => null));
   if (!p.success) return jsonError("Valid future time range required.");
-  if (
-    new Date(p.data.startAt) <= new Date() ||
-    new Date(p.data.endAt) <= new Date(p.data.startAt)
-  )
-    return jsonError("Choose a valid future time range.");
+  const rangeError = validateAvailabilityRange(p.data.startAt, p.data.endAt);
+  if (rangeError) return jsonError(rangeError);
   const id = p.data.id ?? crypto.randomUUID();
   await env.DB.prepare(
     "INSERT INTO availability_slots(id,clinician_user_id,status,start_at,end_at,preferred_area) VALUES(?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET status=excluded.status,start_at=excluded.start_at,end_at=excluded.end_at,preferred_area=excluded.preferred_area,updated_at=CURRENT_TIMESTAMP WHERE clinician_user_id=?",
@@ -66,7 +64,7 @@ export async function POST(req: Request) {
       p.data.status,
       p.data.startAt,
       p.data.endAt,
-      p.data.preferredArea ?? null,
+      p.data.preferredArea || "Amritsar",
       u.id,
     )
     .run();
@@ -80,7 +78,7 @@ export async function DELETE(req: Request) {
   const id = new URL(req.url).searchParams.get("id");
   if (!id) return jsonError("Slot required.");
   await env.DB.prepare(
-    "DELETE FROM availability_slots WHERE id=? AND clinician_user_id=? AND datetime(start_at)>CURRENT_TIMESTAMP",
+    "DELETE FROM availability_slots WHERE id=? AND clinician_user_id=?",
   )
     .bind(id, u.id)
     .run();

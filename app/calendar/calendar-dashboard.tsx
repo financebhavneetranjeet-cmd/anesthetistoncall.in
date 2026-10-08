@@ -1,1 +1,61 @@
-"use client";import{useCallback,useEffect,useState}from"react";import Link from"@/components/native-link";type Slot={id:string;status:string;startAt:string;endAt:string;preferredArea?:string};type Booking={id:string;procedureName:string;hospitalName:string;startAt:string;endAt?:string;durationMinutes?:number;bookingStatus:string;status:string;finalFeePaise:number};export function CalendarDashboard({role}:{role:string}){const[slots,setSlots]=useState<Slot[]>([]),[bookings,setBookings]=useState<Booking[]>([]),[msg,setMsg]=useState("");const load=useCallback(async()=>{const r=await fetch("/api/calendar"),d=await r.json();if(r.ok){setSlots(d.slots);setBookings(d.bookings)}},[]);useEffect(()=>{void load()},[load]);async function save(e:React.FormEvent<HTMLFormElement>){e.preventDefault();const f=new FormData(e.currentTarget),r=await fetch("/api/calendar",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({status:f.get("status"),startAt:new Date(String(f.get("start"))).toISOString(),endAt:new Date(String(f.get("end"))).toISOString(),preferredArea:f.get("area")||undefined})}),d=await r.json();setMsg(r.ok?"Availability saved.":d.error?.message);if(r.ok)void load()}return <main className="min-h-dvh bg-slate-50 p-3 sm:p-8"><div className="mx-auto max-w-5xl"><Link href="/cases" className="font-semibold text-blue-700">← Cases</Link><h1 className="mt-4 text-3xl font-bold">Availability & bookings</h1><div className="mt-5 grid gap-2 sm:grid-cols-3"><button className="rounded-xl bg-blue-700 p-3 text-white">Today</button><button className="rounded-xl border bg-white p-3">Upcoming</button><button className="rounded-xl border bg-white p-3">Calendar</button></div>{msg&&<p className="mt-3 rounded-xl bg-blue-50 p-3">{msg}</p>}{role==="anesthetist"&&<form onSubmit={save} className="mt-5 grid gap-3 rounded-2xl border bg-white p-4 sm:grid-cols-2"><select name="status" className="h-12 rounded-xl border px-3"><option value="available">Available</option><option value="tentative">Tentative</option><option value="unavailable">Unavailable</option></select><input name="area" placeholder="Preferred area / location" className="h-12 rounded-xl border px-3"/><input required name="start" type="datetime-local" className="h-12 rounded-xl border px-3"/><input required name="end" type="datetime-local" className="h-12 rounded-xl border px-3"/><button className="min-h-12 rounded-xl bg-blue-700 font-bold text-white sm:col-span-2">Add availability</button></form>}<h2 className="mt-7 text-xl font-bold">Confirmed & upcoming cases</h2><div className="mt-3 grid gap-3">{bookings.map(b=><article key={b.id} className="rounded-2xl border bg-white p-4"><b>{b.hospitalName} → {b.procedureName}</b><p>{new Date(b.startAt).toLocaleString("en-IN")} · {b.durationMinutes??"Booked"} min</p><p className="text-sm capitalize text-blue-700">{b.bookingStatus??b.status}{b.finalFeePaise?` · ₹${(b.finalFeePaise/100).toLocaleString("en-IN")}`:""}</p></article>)}{!bookings.length&&<p className="rounded-2xl border bg-white p-5">No upcoming bookings.</p>}</div>{role==="anesthetist"&&<><h2 className="mt-7 text-xl font-bold">My availability</h2><div className="mt-3 space-y-2">{slots.map(s=><div key={s.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-white p-3"><span><b className="capitalize">{s.status}</b> · {new Date(s.startAt).toLocaleString("en-IN")} – {new Date(s.endAt).toLocaleString("en-IN")} {s.preferredArea?`· ${s.preferredArea}`:""}</span><button onClick={async()=>{await fetch(`/api/calendar?id=${s.id}`,{method:"DELETE"});void load()}} className="text-red-700">Remove</button></div>)}</div></>}</div></main>}
+"use client";
+import { useCallback, useEffect, useState } from "react";
+import Link from "@/components/native-link";
+import { availabilityDates, validateAvailabilityRange } from "@/lib/availability-time";
+type Slot = { id: string; status: string; startAt: string; endAt: string; preferredArea?: string };
+type Booking = { id: string; procedureName: string; hospitalName: string; startAt: string; endAt?: string; durationMinutes?: number; bookingStatus: string; status: string; finalFeePaise: number };
+type CalendarResponse = { ok?: boolean; slots?: Slot[]; bookings?: Booking[]; error?: { message?: string } };
+const formatTime = (value: string) => new Date(value).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" });
+export function CalendarDashboard({ role }: { role: string }) {
+  const [slots, setSlots] = useState<Slot[]>([]), [bookings, setBookings] = useState<Booking[]>([]);
+  const [msg, setMsg] = useState(""), [saving, setSaving] = useState(false);
+  const [day, setDay] = useState("today"), [dates, setDates] = useState(() => availabilityDates());
+  const load = useCallback(async () => {
+    try {
+      const r = await fetch("/api/calendar", { cache: "no-store" }), d = await r.json() as CalendarResponse;
+      if (!r.ok || d.ok === false) throw new Error(d.error?.message || "Could not load availability.");
+      setSlots(d.slots ?? []); setBookings(d.bookings ?? []);
+    } catch (error) { setMsg(error instanceof Error ? error.message : "Could not load availability. Please try again."); }
+  }, []);
+  useEffect(() => { void load(); const timer = setInterval(() => setDates(availabilityDates()), 30_000); return () => clearInterval(timer); }, [load]);
+  async function save(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault(); if (saving) return;
+    const form = e.currentTarget, f = new FormData(form), currentDates = availabilityDates();
+    setDates(currentDates);
+    const date = day === "tomorrow" ? currentDates.tomorrow : currentDates.today;
+    const start = new Date(`${date}T${f.get("start")}:00+05:30`), end = new Date(`${date}T${f.get("end")}:00+05:30`);
+    const error = validateAvailabilityRange(String(start), String(end));
+    if (error) { setMsg(error); return; }
+    setSaving(true); setMsg("");
+    try {
+      const r = await fetch("/api/calendar", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ status: f.get("status"), startAt: start.toISOString(), endAt: end.toISOString(), preferredArea: "Amritsar" }) });
+      const d = await r.json() as CalendarResponse;
+      if (!r.ok || d.ok === false) throw new Error(d.error?.message || "Could not save availability. Please try again.");
+      await load(); setMsg("Availability saved.");
+    } catch (error) { setMsg(error instanceof Error ? error.message : "Could not save availability. Check your connection and try again."); }
+    finally { setSaving(false); }
+  }
+  async function remove(id: string) {
+    try {
+      const r = await fetch(`/api/calendar?id=${encodeURIComponent(id)}`, { method: "DELETE" }), d = await r.json() as CalendarResponse;
+      if (!r.ok || d.ok === false) throw new Error(d.error?.message || "Could not remove availability.");
+      await load(); setMsg("Availability removed.");
+    } catch (error) { setMsg(error instanceof Error ? error.message : "Could not remove availability."); }
+  }
+  const field = "mt-1 h-12 w-full min-w-0 rounded-xl border bg-white px-3 text-base";
+  return <main className="min-h-dvh bg-slate-50 p-3 sm:p-8"><div className="mx-auto max-w-5xl">
+    <Link href="/cases" className="font-semibold text-blue-700">← Cases</Link>
+    <h1 className="mt-4 text-3xl font-bold">Show Your Availability</h1>
+    {role === "anesthetist" && <form onSubmit={save} className="mt-5 grid gap-4 rounded-2xl border bg-white p-4 sm:grid-cols-2">
+      <label className="text-base font-medium">Status<select name="status" className={field}><option value="available">Available</option><option value="unavailable">Unavailable</option></select></label>
+      <label className="text-base font-medium">Location<input value="Amritsar" readOnly className={`${field} bg-slate-50`} /></label>
+      <fieldset className="sm:col-span-2"><legend className="mb-2 text-base font-medium">Day</legend><div className="grid grid-cols-2 gap-3">{["today", "tomorrow"].map(value => <button key={value} type="button" aria-pressed={day === value} onClick={() => { setDay(value); setDates(availabilityDates()); setMsg(""); }} className={`min-h-12 rounded-xl border p-3 text-base font-semibold ${day === value ? "border-blue-700 bg-blue-700 text-white" : "bg-white text-slate-800"}`}>{value === "today" ? "Today" : "Tomorrow"}</button>)}</div><p className="mt-2 text-sm text-slate-600">{new Date(`${day === "tomorrow" ? dates.tomorrow : dates.today}T12:00:00+05:30`).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "full" })}</p></fieldset>
+      <label className="text-base font-medium">Start time<input required name="start" type="time" className={field} /></label>
+      <label className="text-base font-medium">End time<input required name="end" type="time" className={field} /></label>
+      <button type="submit" disabled={saving} className="min-h-12 rounded-xl bg-blue-700 p-3 text-base font-bold text-white disabled:opacity-60 sm:col-span-2">{saving ? "Saving…" : "Add Availability"}</button>
+    </form>}
+    {msg && <p role="status" aria-live="polite" className="mt-3 rounded-xl bg-blue-50 p-3">{msg}</p>}
+    {role === "anesthetist" && <><h2 className="mt-7 text-xl font-bold">My availability</h2><div className="mt-3 space-y-2">{slots.map(s => <div key={s.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-white p-3"><span><b className="capitalize">{s.status}</b> · {formatTime(s.startAt)} – {formatTime(s.endAt)} {s.preferredArea ? `· ${s.preferredArea}` : ""}</span><button type="button" onClick={() => void remove(s.id)} className="min-h-11 px-3 text-red-700">Remove</button></div>)}{!slots.length && <p className="rounded-xl border bg-white p-4">No availability added yet.</p>}</div></>}
+    <h2 className="mt-7 text-xl font-bold">Confirmed & upcoming cases</h2><div className="mt-3 grid gap-3">{bookings.map(b => <article key={b.id} className="rounded-2xl border bg-white p-4"><b>{b.hospitalName} → {b.procedureName}</b><p>{formatTime(b.startAt)} · {b.durationMinutes ?? "Booked"} min</p><p className="text-sm capitalize text-blue-700">{b.bookingStatus ?? b.status}{b.finalFeePaise ? ` · ₹${(b.finalFeePaise / 100).toLocaleString("en-IN")}` : ""}</p></article>)}{!bookings.length && <p className="rounded-2xl border bg-white p-5">No upcoming bookings.</p>}</div>
+  </div></main>;
+}
