@@ -17,7 +17,7 @@ export function CalendarDashboard({ role }: { role: string }) {
       setSlots(d.slots ?? []); setBookings(d.bookings ?? []);
     } catch (error) { setMsg(error instanceof Error ? error.message : "Could not load availability. Please try again."); }
   }, []);
-  useEffect(() => { void load(); const timer = setInterval(() => setDates(availabilityDates()), 30_000); return () => clearInterval(timer); }, [load]);
+  useEffect(() => { const initial = setTimeout(() => void load(), 0); const timer = setInterval(() => setDates(availabilityDates()), 30_000); return () => { clearTimeout(initial); clearInterval(timer); }; }, [load]);
   async function save(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault(); if (saving) return;
     const form = e.currentTarget, f = new FormData(form), currentDates = availabilityDates();
