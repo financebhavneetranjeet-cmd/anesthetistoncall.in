@@ -16,3 +16,13 @@ export function validateAvailabilityRange(startAt: string, endAt: string, now = 
   if (end <= start || indiaDate(end) !== day) return 'End time must be after the start time on the selected day.';
   return null;
 }
+export function formatAvailabilityTime(value: string) {
+  return new Date(value).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true }).replace(/\b(am|pm)\b/g, period => period.toUpperCase());
+}
+export function withTimePeriod(value: string, period: string) {
+  const [hour, minute] = value.split(':');
+  return `${String(Number(hour) % 12 + (period === 'PM' ? 12 : 0)).padStart(2, '0')}:${minute}`;
+}
+export function availabilityTimestamp(date: string, time: string) {
+  return new Date(`${date}T${time}:00+05:30`).toISOString();
+}

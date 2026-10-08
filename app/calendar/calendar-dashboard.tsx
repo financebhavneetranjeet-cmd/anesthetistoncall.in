@@ -1,11 +1,20 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import Link from "@/components/native-link";
-import { availabilityDates, validateAvailabilityRange } from "@/lib/availability-time";
+import { availabilityDates, validateAvailabilityRange, formatAvailabilityTime, withTimePeriod, availabilityTimestamp } from "@/lib/availability-time";
 type Slot = { id: string; status: string; startAt: string; endAt: string; preferredArea?: string };
 type Booking = { id: string; procedureName: string; hospitalName: string; startAt: string; endAt?: string; durationMinutes?: number; bookingStatus: string; status: string; finalFeePaise: number };
 type CalendarResponse = { ok?: boolean; slots?: Slot[]; bookings?: Booking[]; error?: { message?: string } };
-const formatTime = (value: string) => new Date(value).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" });
+const formatTime = formatAvailabilityTime;
+function AvailabilityTimePicker({ name, label }: { name: string; label: string }) {
+  const [value, setValue] = useState("");
+  const [period, setPeriod] = useState("AM");
+  const display = value ? `${Number(value.slice(0, 2)) % 12 || 12}:${value.slice(3)} ${period}` : "Select time";
+  return <div><label htmlFor={`${name}-time`} className="text-base font-medium">{label}</label><div className="mt-1 flex gap-2">
+    <div className="relative flex h-12 min-w-0 flex-1 items-center rounded-xl border bg-white px-3 focus-within:ring-2 focus-within:ring-blue-700"><span aria-hidden="true">{display}</span><span aria-hidden="true" className="ml-auto">◷</span><input id={`${name}-time`} required name={name} type="time" lang="en-US" value={value} aria-label={`${label}, ${display}`} className="absolute inset-0 h-full w-full cursor-pointer opacity-0" onChange={event => { setValue(event.target.value); if (event.target.value) setPeriod(Number(event.target.value.slice(0, 2)) >= 12 ? "PM" : "AM"); }} /></div>
+    <select aria-label={`${label} AM or PM`} value={period} className="h-12 rounded-xl border bg-white px-3 text-base" onChange={event => { setPeriod(event.target.value); if (value) setValue(withTimePeriod(value, event.target.value)); }}><option>AM</option><option>PM</option></select>
+  </div></div>;
+}
 export function CalendarDashboard({ role }: { role: string }) {
   const [slots, setSlots] = useState<Slot[]>([]), [bookings, setBookings] = useState<Booking[]>([]);
   const [msg, setMsg] = useState(""), [saving, setSaving] = useState(false);
@@ -23,7 +32,7 @@ export function CalendarDashboard({ role }: { role: string }) {
     const form = e.currentTarget, f = new FormData(form), currentDates = availabilityDates();
     setDates(currentDates);
     const date = day === "tomorrow" ? currentDates.tomorrow : currentDates.today;
-    const start = new Date(`${date}T${f.get("start")}:00+05:30`), end = new Date(`${date}T${f.get("end")}:00+05:30`);
+    const start = new Date(availabilityTimestamp(date, String(f.get("start")))), end = new Date(availabilityTimestamp(date, String(f.get("end"))));
     const error = validateAvailabilityRange(String(start), String(end));
     if (error) { setMsg(error); return; }
     setSaving(true); setMsg("");
@@ -50,8 +59,8 @@ export function CalendarDashboard({ role }: { role: string }) {
       <label className="text-base font-medium">Status<select name="status" className={field}><option value="available">Available</option><option value="unavailable">Unavailable</option></select></label>
       <label className="text-base font-medium">Location<input value="Amritsar" readOnly className={`${field} bg-slate-50`} /></label>
       <fieldset className="sm:col-span-2"><legend className="mb-2 text-base font-medium">Day</legend><div className="grid grid-cols-2 gap-3">{["today", "tomorrow"].map(value => <button key={value} type="button" aria-pressed={day === value} onClick={() => { setDay(value); setDates(availabilityDates()); setMsg(""); }} className={`min-h-12 rounded-xl border p-3 text-base font-semibold ${day === value ? "border-blue-700 bg-blue-700 text-white" : "bg-white text-slate-800"}`}>{value === "today" ? "Today" : "Tomorrow"}</button>)}</div><p className="mt-2 text-sm text-slate-600">{new Date(`${day === "tomorrow" ? dates.tomorrow : dates.today}T12:00:00+05:30`).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "full" })}</p></fieldset>
-      <label className="text-base font-medium">Start time<input required name="start" type="time" className={field} /></label>
-      <label className="text-base font-medium">End time<input required name="end" type="time" className={field} /></label>
+      <AvailabilityTimePicker name="start" label="Start Time" />
+      <AvailabilityTimePicker name="end" label="End Time" />
       <button type="submit" disabled={saving} className="min-h-12 rounded-xl bg-blue-700 p-3 text-base font-bold text-white disabled:opacity-60 sm:col-span-2">{saving ? "Saving…" : "Add Availability"}</button>
     </form>}
     {msg && <p role="status" aria-live="polite" className="mt-3 rounded-xl bg-blue-50 p-3">{msg}</p>}
