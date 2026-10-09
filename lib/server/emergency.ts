@@ -1,4 +1,5 @@
-import { env } from "cloudflare:workers";
+import { env, waitUntil } from "cloudflare:workers";
+import { sendWebPushForCase } from "@/lib/server/web-push";
 import type { SessionUser } from "@/lib/server/session";
 
 export function haversineMetres(
@@ -42,6 +43,7 @@ export async function alertEligibleAnaesthetists(
   )
     .bind(caseId, body, caseId, offerVersion, caseId)
     .run();
+  waitUntil(sendWebPushForCase(caseId, "sos_alert", `sos:${caseId}:${offerVersion}:`));
 }
 
 export async function expandExpiredSearches() {

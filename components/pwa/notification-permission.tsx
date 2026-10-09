@@ -40,7 +40,7 @@ export function NotificationPermission() {
       try {
         const response = await fetch("/api/push-subscriptions", { cache: "no-store" });
         const result = await response.json() as { authenticated?: boolean; subscribed?: boolean; publicKey?: string | null };
-        if (cancelled || !response.ok || !result.authenticated || result.subscribed || !result.publicKey || isCriticalFlow()) return;
+        if (cancelled || !response.ok || !result.authenticated || !result.publicKey || isCriticalFlow()) return;
         publicKey.current = result.publicKey;
         if (Notification.permission === "granted") {
           const registration = await navigator.serviceWorker.ready;
