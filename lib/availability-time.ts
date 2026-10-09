@@ -12,7 +12,7 @@ export function validateAvailabilityRange(startAt: string, endAt: string, now = 
   const { today, tomorrow } = availabilityDates(now);
   const day = indiaDate(start);
   if (day !== today && day !== tomorrow) return 'Choose Today or Tomorrow. Past dates are not allowed.';
-  if (start <= now) return 'Start time must be later than the current time.';
+  if (start.getTime() < Math.floor(now.getTime() / 60_000) * 60_000) return 'Start time must be the current minute or later.';
   if (end <= start || end.getTime() - start.getTime() >= 24 * 60 * 60_000) return 'Choose a different End Time within 24 hours of Start Time.';
   return null;
 }
