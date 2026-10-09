@@ -14,3 +14,13 @@ export async function PATCH(request: Request) {
   await env.DB.prepare("UPDATE clinician_profiles SET availability_latitude=?,availability_longitude=?,availability_location_at=? WHERE id=?").bind(data.share ? String(Math.round(data.latitude * 100) / 100) : null, data.share ? String(Math.round(data.longitude * 100) / 100) : null, data.share ? new Date().toISOString() : null, user!.clinicianId).run();
   return jsonOk({ locationShared: data.share });
 }
+
+export async function GET() {
+  const user = await getSessionUser();
+  if (!isVerifiedAnaesthetist(user)) return jsonError("Verified anaesthetist access required.", 403);
+  if (!env.DB) return jsonError("Database unavailable.", 503);
+  const row = await env.DB.prepare("SELECT availability_latitude IS NOT NULL AND availability_longitude IS NOT NULL AND datetime(availability_location_at)>datetime(CURRENT_TIMESTAMP,'-24 hours') AS shared FROM clinician_profiles WHERE id=?").bind(user!.clinicianId).first<{shared:number}>();
+  const response = jsonOk({locationShared: Boolean(row?.shared)});
+  response.headers.set("Cache-Control", "no-store");
+  return response;
+}
