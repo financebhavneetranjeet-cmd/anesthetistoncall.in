@@ -4,9 +4,9 @@ import { readFileSync } from "node:fs";
 import { EMERGENCY_AVAILABLE_ANAESTHETISTS_SQL, toEmergencyAvailabilityDto } from "../lib/server/emergency-availability.mjs";
 
 const db = new DatabaseSync(":memory:");
-db.exec(`CREATE TABLE availability_slots(id TEXT,clinician_user_id TEXT,status TEXT,start_at TEXT,end_at TEXT);CREATE TABLE users(id TEXT PRIMARY KEY,role TEXT,status TEXT,account_status TEXT);CREATE TABLE clinician_profiles(user_id TEXT,verification_status TEXT,availability_status TEXT,available_until TEXT,availability_latitude TEXT,availability_longitude TEXT);`);
+db.exec(`CREATE TABLE availability_slots(id TEXT,clinician_user_id TEXT,status TEXT,start_at TEXT,end_at TEXT);CREATE TABLE users(id TEXT PRIMARY KEY,role TEXT,status TEXT,account_status TEXT);CREATE TABLE clinician_profiles(user_id TEXT,verification_status TEXT,availability_status TEXT,available_until TEXT,availability_latitude TEXT,availability_longitude TEXT,availability_location_at TEXT);`);
 const add = db.prepare("INSERT INTO users VALUES(?,?,?,?)");
-const profile = db.prepare("INSERT INTO clinician_profiles VALUES(?,?,?,?,?,?)");
+const profile = db.prepare("INSERT INTO clinician_profiles VALUES(?,?,?,?,?,?,NULL)");
 const future = new Date(Date.now() + 60 * 60_000).toISOString();
 const expired = new Date(Date.now() - 60_000).toISOString();
 const cases = [
@@ -53,3 +53,8 @@ assert.equal(rows().length, 0, "future availability excluded");
 const fixedSql = EMERGENCY_AVAILABLE_ANAESTHETISTS_SQL.replaceAll('CURRENT_TIMESTAMP', "datetime('2026-10-09T19:00:00Z')");
 db.prepare("UPDATE availability_slots SET start_at=?,end_at=? WHERE clinician_user_id='eligible'").run('2026-10-09T23:27:00+05:30','2026-10-10T03:28:00+05:30');
 assert.equal(db.prepare(fixedSql).all().length, 1, "Kolkata overnight period included after midnight");
+
+db.prepare("UPDATE clinician_profiles SET availability_location_at=CURRENT_TIMESTAMP WHERE user_id='eligible'").run();
+const sharedDto = toEmergencyAvailabilityDto(db.prepare(fixedSql).all()[0], {score:0,metrics:{rating:0,ratingCount:0}});
+assert.equal(sharedDto.approximateLocation.latitude,31.63);
+assert.equal(sharedDto.approximateLocation.longitude,74.87);
