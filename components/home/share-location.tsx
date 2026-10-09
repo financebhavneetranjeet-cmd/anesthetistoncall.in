@@ -27,7 +27,7 @@ export function ShareLocation({ onUpdated }: { onUpdated?: () => void }) {
     setBusy(true); setMessage("");
     try {
       if (!navigator.geolocation) throw new Error("Location is unavailable on this device.");
-      const position = await new Promise<GeolocationPosition>((resolve, reject) => navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: false, timeout: 10000, maximumAge: 0 }));
+      const position = await new Promise<GeolocationPosition>((resolve, reject) => navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }));
       await save({ share: true, latitude: position.coords.latitude, longitude: position.coords.longitude });
       setMessage(shared ? "Location updated to your current position. Only an approximate location is shown." : "Approximate location shared for 24 hours while you are available.");
     } catch (error) {
@@ -40,5 +40,5 @@ export function ShareLocation({ onUpdated }: { onUpdated?: () => void }) {
     catch (error) { setMessage((error as Error).message); }
     finally { setBusy(false); }
   }
-  return <div className="rounded-xl border border-blue-100 bg-blue-50 p-4"><p className="mb-3 text-sm text-slate-700">Share your approximate location with verified members while available. Your exact position is not shown.</p><div className="flex flex-wrap gap-2"><Button disabled={busy || checking} onClick={() => void share()}><MapPin />{busy ? "Please wait…" : checking ? "Checking location…" : shared ? "Update Location" : "Share My Location"}</Button><Button variant="outline" disabled={busy || checking} onClick={() => void stop()}>Stop Sharing Location</Button></div>{message && <p role="status" className="mt-3 text-sm">{message}</p>}</div>;
+  return <div className="rounded-xl border border-blue-100 bg-blue-50 p-4"><p className="mb-3 text-sm text-slate-700">Share your approximate location with verified members while available. Your exact position is not shown.</p><div className="flex flex-wrap gap-2"><Button disabled={busy || checking} onClick={() => void share()}><MapPin />{busy ? "Please wait…" : checking ? "Checking location…" : shared ? "Update Location" : "Mark My Location"}</Button><Button variant="outline" disabled={busy || checking} onClick={() => void stop()}>Stop Sharing Location</Button></div>{message && <p role="status" className="mt-3 text-sm">{message}</p>}</div>;
 }
