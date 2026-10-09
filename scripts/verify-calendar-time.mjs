@@ -35,5 +35,31 @@ assert.ok(time.validateAvailabilityRange('2026-10-07T10:00:00+05:30','2026-10-07
 assert.ok(time.validateAvailabilityRange('2026-10-08T09:00:00+05:30','2026-10-08T10:00:00+05:30',now));
 assert.ok(time.validateAvailabilityRange('2026-10-09T19:00:00+05:30','2026-10-09T18:00:00+05:30',now));
 assert.equal(time.validateAvailabilityRange('2026-10-09T19:00:00+05:30','2026-10-09T20:00:00+05:30',now),null);
+// Requested A–F exercise the actual POST → SQLite → GET path.
+for (const [name,startTime,endTime,nextDay] of [['A','09:00','17:00',false],['B','23:00','03:00',true],['C','23:59','00:30',true],['D','00:00','06:00',false],['F','22:00','04:00',true]]) {
+  const range = time.availabilityRange(tomorrow,startTime,endTime);
+  assert.equal(range.nextDay,nextDay,name);
+  assert.equal(range.endDate,nextDay ? time.indiaDate(new Date(new Date(`${tomorrow}T12:00:00+05:30`).getTime()+86400000)) : tomorrow,name);
+  const response = await route.POST(new Request('https://test/api/calendar',{method:'POST',body:JSON.stringify({status:'available',startAt:range.startAt,endAt:range.endAt})}));
+  assert.equal(response.status,201,name);
+  const {slot} = await response.json();
+  const saved = (await (await route.GET()).json()).slots.find(s=>s.id===slot.id);
+  assert.equal(saved.startAt,range.startAt,name); assert.equal(saved.endAt,range.endAt,name);
+  if(nextDay) {
+    const midnight = time.availabilityTimestamp(range.endDate,'00:00');
+    const active = db.prepare('SELECT id FROM availability_slots WHERE id=? AND datetime(start_at)<=datetime(?) AND datetime(end_at)>datetime(?)').get(slot.id,midnight,midnight);
+    assert.equal(active.id,slot.id,'Continues after midnight');
+    assert.equal(db.prepare('SELECT id FROM availability_slots WHERE id=? AND datetime(end_at)>datetime(?)').get(slot.id,range.endAt),undefined,'Expires exactly at end');
+  }
+}
+assert.match(time.availabilityRange(tomorrow,'22:00','22:00').error,/different End Time/,'E');
+const identical = time.availabilityTimestamp(tomorrow,'22:00');
+assert.equal((await route.POST(new Request('https://test/api/calendar',{method:'POST',body:JSON.stringify({status:'available',startAt:identical,endAt:identical})}))).status,400);
+const example = time.availabilityRange('2026-10-09','23:27','03:28');
+assert.equal(example.startAt,'2026-10-09T17:57:00.000Z');
+assert.equal(example.endAt,'2026-10-09T21:58:00.000Z');
+assert.equal(example.endDate,'2026-10-10');
+assert.equal(time.availabilityRange('2026-12-31','23:00','01:00').endDate,'2027-01-01');
+console.log('A–F passed: overnight POST → SQLite → GET, IST example, year rollover, midnight continuation, exact expiry, equal-time API rejection.');
 console.log('Calendar time checks passed: AM/PM, noon/midnight, IST, POST → SQLite → GET, past-date and invalid-range rejection.');
 db.close(); delete globalThis.__calendarTest;

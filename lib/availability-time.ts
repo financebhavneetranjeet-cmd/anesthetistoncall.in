@@ -13,7 +13,7 @@ export function validateAvailabilityRange(startAt: string, endAt: string, now = 
   const day = indiaDate(start);
   if (day !== today && day !== tomorrow) return 'Choose Today or Tomorrow. Past dates are not allowed.';
   if (start <= now) return 'Start time must be later than the current time.';
-  if (end <= start || indiaDate(end) !== day) return 'End time must be after the start time on the selected day.';
+  if (end <= start || end.getTime() - start.getTime() >= 24 * 60 * 60_000) return 'Choose a different End Time within 24 hours of Start Time.';
   return null;
 }
 export function formatAvailabilityTime(value: string) {
@@ -25,4 +25,14 @@ export function withTimePeriod(value: string, period: string) {
 }
 export function availabilityTimestamp(date: string, time: string) {
   return new Date(`${date}T${time}:00+05:30`).toISOString();
+}
+
+export function availabilityRange(date: string, startTime: string, endTime: string) {
+  const valid = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
+  if (!valid.test(startTime) || !valid.test(endTime)) return { error: 'Choose valid start and end times.' };
+  if (startTime === endTime) return { error: 'Choose a different End Time from Start Time.' };
+  const startAt = availabilityTimestamp(date, startTime);
+  const nextDay = endTime < startTime;
+  const endDate = nextDay ? indiaDate(new Date(new Date(`${date}T12:00:00+05:30`).getTime() + 86400000)) : date;
+  return { startAt, endAt: availabilityTimestamp(endDate, endTime), endDate, nextDay };
 }
