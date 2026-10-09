@@ -4,6 +4,7 @@ import { jsonError, jsonOk } from "@/lib/server/http";
 import { createSession } from "@/lib/server/session";
 import { verifyOtp } from "@/lib/server/msg91";
 import { findLoginUser, loginAllowed, loginDeniedMessage, postLoginDestination } from "@/lib/server/login";
+import { googleConfigured, googleLinked } from "@/lib/server/google-auth";
 
 export async function POST(request: Request) {
   if (!env.DB) return jsonError("Registration database is unavailable.", 503, "DB_UNAVAILABLE");
@@ -24,6 +25,7 @@ export async function POST(request: Request) {
       const consumed = await env.DB.prepare("UPDATE otp_challenges SET status = 'verified', verified_at = CURRENT_TIMESTAMP, consumed_at = CURRENT_TIMESTAMP WHERE id = ? AND status = 'pending' AND consumed_at IS NULL AND datetime(expires_at) > CURRENT_TIMESTAMP").bind(challenge.id).run();
       if (!consumed.meta.changes) return jsonError("This OTP request is no longer valid.", 409, "OTP_INVALID_STATE");
       await createSession(user.id);
+      if (googleConfigured() && !await googleLinked(challenge.mobile)) return jsonOk({ redirectTo: "/account/google" });
       return jsonOk({ redirectTo: postLoginDestination(user) });
     }
     await env.DB.prepare("UPDATE otp_challenges SET status = 'verified', verified_at = CURRENT_TIMESTAMP WHERE id = ? AND status = 'pending'").bind(challenge.id).run();

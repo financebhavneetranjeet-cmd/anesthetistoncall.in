@@ -1,5 +1,6 @@
 import { env } from "cloudflare:workers";
 import { z } from "zod";
+import { emailSchema } from "@/lib/auth/email";
 import { mobileSchema } from "@/lib/auth/otp";
 import { jsonError, jsonOk } from "@/lib/server/http";
 import { createSession } from "@/lib/server/session";
@@ -10,7 +11,7 @@ const registrationSchema = z.object({
   challengeId: z.string().uuid(),
   fullName: z.string().trim().min(2).max(100),
   mobile: mobileSchema,
-  email: z.string().trim().email().optional().or(z.literal("")),
+  email: emailSchema,
   facilityType: z.enum(["hospital", "diagnostic_center"]).default("hospital"),
   hospitalName: z.string().trim().min(2).max(140),
   address: z.string().trim().min(5).max(300),

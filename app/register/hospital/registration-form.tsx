@@ -1,4 +1,5 @@
 "use client";
+import { emailSchema } from "@/lib/auth/email";
 
 import Link from "@/components/native-link";
 import { useEffect, useState } from "react";
@@ -132,6 +133,7 @@ export function HospitalRegistrationForm() {
 
   async function submit() {
     if (!challengeId || !place) return;
+    if (!emailSchema.safeParse(email).success) return setError("Enter a valid email address.");
     setBusy(true);
     setError(null);
     try {
@@ -225,9 +227,9 @@ export function HospitalRegistrationForm() {
                       placeholder="Authorised person"
                     />
                   </Field>
-                  <Field label="Email (optional)">
+                  <Field label="Email Address (required)">
                     <Input
-                      type="email"
+                      type="email" required maxLength={254} autoComplete="email" autoCapitalize="none"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="hospital@example.com"
@@ -333,7 +335,7 @@ export function HospitalRegistrationForm() {
                     </div>
                     <Button
                       type="button"
-                      disabled={fullName.trim().length < 2 || !place}
+                      disabled={fullName.trim().length < 2 || !emailSchema.safeParse(email).success || !place}
                       onClick={() => setStep("review")}
                       className="h-12 w-full rounded-xl bg-blue-700"
                     >
@@ -346,7 +348,7 @@ export function HospitalRegistrationForm() {
                     onMobileChange={setMobile}
                     purpose="registration"
                     beforeSend={() =>
-                      fullName.trim().length < 2 || !place
+                      fullName.trim().length < 2 || !emailSchema.safeParse(email).success || !place
                         ? `Enter contact details and select an Amritsar ${facilityLabel.toLowerCase()} from Google Maps.`
                         : null
                     }
@@ -403,7 +405,8 @@ export function HospitalRegistrationForm() {
                 </Button>
               </div>
             )}
-            {step === "pending" && (
+            {step === "pending" && <p className="mb-4 rounded-xl bg-blue-50 p-4 text-center text-sm text-blue-900"><a href="/account/google" className="inline-flex min-h-11 items-center font-semibold underline">Connect Google for faster login next time</a></p>}
+    {step === "pending" && (
               <div className="py-8 text-center">
                 <span className="mx-auto grid size-16 place-items-center rounded-full bg-amber-100 text-amber-700">
                   <Clock3 className="size-8" />

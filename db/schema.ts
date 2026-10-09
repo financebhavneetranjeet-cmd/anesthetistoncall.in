@@ -14,6 +14,22 @@ export const users = sqliteTable("users", {
   updatedAt: text("updated_at").notNull().default(sql`CURRENT_TIMESTAMP`),
 }, (table) => [uniqueIndex("users_mobile_role_unique").on(table.mobile, table.role), index("users_mobile_idx").on(table.mobile), index("users_role_idx").on(table.role)]);
 
+export const googleIdentities = sqliteTable("google_identities", {
+  subject: text("subject").primaryKey(), mobile: text("mobile").notNull(),
+  email: text("email").notNull(), linkedByUserId: text("linked_by_user_id").notNull().references(() => users.id),
+  linkedAt: text("linked_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+}, table => [uniqueIndex("google_identity_mobile_unique").on(table.mobile), uniqueIndex("google_identity_email_unique").on(table.email)]);
+
+export const googleAuthFlows = sqliteTable("google_auth_flows", {
+  id: text("id").primaryKey(), browserHash: text("browser_hash").notNull(), purpose: text("purpose").notNull(), role: text("role").notNull(),
+  userId: text("user_id").references(() => users.id), sessionHash: text("session_hash"),
+  expiresAt: text("expires_at").notNull(), consumedAt: text("consumed_at"),
+}, table => [index("google_auth_expiry_idx").on(table.expiresAt)]);
+
+export const googleAuthLimits = sqliteTable("google_auth_limits", {
+  id: text("id").primaryKey(), count: integer("count").notNull(), expiresAt: text("expires_at").notNull(),
+}, table => [index("google_auth_limit_expiry_idx").on(table.expiresAt)]);
+
 export const hospitals = sqliteTable("hospitals", {
   id: text("id").primaryKey(), ownerUserId: text("owner_user_id").notNull().references(() => users.id), name: text("name").notNull(),
   facilityType: text("facility_type", { enum: ["hospital", "diagnostic_center"] }).notNull().default("hospital"),

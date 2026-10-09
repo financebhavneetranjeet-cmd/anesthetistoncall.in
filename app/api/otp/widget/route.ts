@@ -5,6 +5,7 @@ import { jsonError, jsonOk } from "@/lib/server/http";
 import { createSession } from "@/lib/server/session";
 import { findLoginUser, loginAllowed, loginDeniedMessage, postLoginDestination } from "@/lib/server/login";
 import { dashboardAccounts } from "@/lib/server/dashboard-access";
+import { googleConfigured, googleLinked } from "@/lib/server/google-auth";
 
 const schema = z.object({ mobile: mobileSchema, purpose: z.enum(["login", "registration"]), role: z.enum(["hospital", "anesthetist", "surgeon"]).optional(), accessToken: z.string().min(20).max(12000).refine(value => value.split(".").length === 3) }).refine(value => value.purpose !== "login" || Boolean(value.role), { message: "Choose the account role to sign in." });
 
@@ -77,6 +78,7 @@ export async function POST(request: Request) {
     if (user) {
       const accounts = await dashboardAccounts({ mobile, role: user.role });
       await createSession(user.id);
+      if (googleConfigured() && !await googleLinked(mobile)) return jsonOk({ redirectTo: "/account/google" });
       return jsonOk({ redirectTo: accounts.admin && accounts.anesthetist ? "/choose-dashboard" : postLoginDestination(user) });
     }
     return jsonOk({ challengeId: id, mobile, registrationRequired: purpose === "login", redirectTo: purpose === "login" ? "/register/choose-role" : undefined });
