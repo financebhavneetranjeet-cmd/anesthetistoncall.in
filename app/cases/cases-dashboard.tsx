@@ -106,7 +106,7 @@ export function CasesDashboard({
   }
 
   return (
-    <main className="min-h-dvh bg-slate-50 px-3 py-5 sm:px-4 sm:py-8">
+    <main className="aoc-dashboard min-h-dvh bg-slate-50 px-3 py-5 sm:px-4 sm:py-8">
       <div className="mx-auto max-w-5xl">
         {dualDashboard && <div className="mb-5"><DashboardChoices roles={["anesthetist", "admin"]} currentRole={role} /></div>}
         <header className="flex flex-wrap items-start justify-between gap-4">
@@ -177,7 +177,7 @@ export function CasesDashboard({
         )}
         <div className="mt-6 grid gap-4 sm:mt-7 sm:gap-5">
           {items.length === 0 && (
-            <div className="rounded-2xl border bg-white p-6 text-slate-600 sm:p-8">
+            <div className="rounded-2xl border bg-white p-6 text-black sm:p-8">
               No cases available right now.
             </div>
           )}
@@ -200,15 +200,15 @@ export function CasesDashboard({
                   <h2 className="mt-3 break-words text-xl font-bold">
                     {item.procedureName}
                   </h2>
-                  <p className="break-words text-slate-600">
+                  <p className="break-words text-black">
                     {item.specialty || "Specialty not specified"} ·{" "}
                     {item.hospitalName}
                   </p>
-                  <p className="break-words text-slate-600">
+                  <p className="break-words text-black">
                     {item.location || item.hospitalName} ·{" "}
                     {item.anaesthesiaType}
                   </p>
-                  {role === "anesthetist" && item.hospitalReliability && <p className="mt-2 text-sm text-slate-600">⭐ {item.hospitalReliability.ratingCount?item.hospitalReliability.rating:'New'} · Hospital reliability <b>{item.hospitalReliability.score}/100</b> · Payment {item.hospitalReliability.paymentReliability}% · {item.hospitalReliability.completedCases} completed</p>}
+                  {role === "anesthetist" && item.hospitalReliability && <p className="mt-2 text-sm text-black">⭐ {item.hospitalReliability.ratingCount?item.hospitalReliability.rating:'New'} · Hospital reliability <b>{item.hospitalReliability.score}/100</b> · Payment {item.hospitalReliability.paymentReliability}% · {item.hospitalReliability.completedCases} completed</p>}
                 </div>
                 <div className="sm:text-right">
                   <p className="text-lg font-bold">
@@ -230,7 +230,7 @@ export function CasesDashboard({
                   : ""}
               </p>
               {item.publicNotes && (
-                <p className="mt-2 break-words text-slate-600">
+                <p className="mt-2 break-words text-black">
                   {item.publicNotes}
                 </p>
               )}
@@ -306,7 +306,7 @@ export function CasesDashboard({
                   {item.responseCount === 1 ? "" : "s"}
                 </button>
               )}
-              {role === "hospital"&&responses[item.id]&&<section className="mt-5 border-t pt-5"><div className="mb-4"><p className="text-xs font-bold uppercase tracking-wider text-blue-700">Available Anaesthetists</p><h3 className="mt-1 text-xl font-bold">Choose a responder</h3></div>{responseMaps[item.id]&&responses[item.id].some(response=>response.status==="available"&&response.latitude&&response.longitude)?<CaseResponderMap hospital={responseMaps[item.id]!.hospital} responders={responses[item.id].filter(response=>response.status==="available"&&response.latitude&&response.longitude).map(response=>({id:response.id,name:response.clinicianName,latitude:Number(response.latitude),longitude:Number(response.longitude)}))} selectedId={selectedMapResponder[item.id]??null}/>:<p className="mb-4 rounded-xl bg-slate-50 p-3 text-sm text-slate-600">Responder locations will appear here when anaesthetists share location with their response.</p>}</section>}
+              {role === "hospital"&&responses[item.id]&&<section className="mt-5 border-t pt-5"><div className="mb-4"><p className="text-xs font-bold uppercase tracking-wider text-blue-700">Available Anaesthetists</p><h3 className="mt-1 text-xl font-bold">Choose a responder</h3></div>{responseMaps[item.id]&&responses[item.id].some(response=>response.status==="available"&&response.latitude&&response.longitude)?<CaseResponderMap hospital={responseMaps[item.id]!.hospital} responders={responses[item.id].filter(response=>response.status==="available"&&response.latitude&&response.longitude).map(response=>({id:response.id,name:response.clinicianName,latitude:Number(response.latitude),longitude:Number(response.longitude)}))} selectedId={selectedMapResponder[item.id]??null}/>:<p className="mb-4 rounded-xl bg-slate-50 p-3 text-sm text-black">Responder locations will appear here when anaesthetists share location with their response.</p>}</section>}
               {responses[item.id]
                 ?.filter((response) => response.status === "available")
                 .map((response) => (
@@ -316,12 +316,12 @@ export function CasesDashboard({
                   >
                     <span className="min-w-0 break-words">
                       <b>{response.clinicianName}</b> · {response.qualification}
-                      <span className="mt-1 block text-sm text-slate-600">Verification: <b className="capitalize text-emerald-700">{response.verificationStatus}</b> · Distance: <b>{response.distanceMetres!=null?`${(response.distanceMetres/1000).toFixed(1)} km`:"Not shared"}</b>{response.etaMinutes?` · ETA ${response.etaMinutes} min`:""} · Responded {responseTime(response.createdAt)}</span>
+                      <span className="mt-1 block text-sm text-black">Verification: <b className="capitalize text-emerald-700">{response.verificationStatus}</b> · Distance: <b>{response.distanceMetres!=null?`${(response.distanceMetres/1000).toFixed(1)} km`:"Not shared"}</b>{response.etaMinutes?` · ETA ${response.etaMinutes} min`:""} · Responded {responseTime(response.createdAt)}</span>
                       {Boolean(item.biddingEnabled)&&response.proposedFeePaise
                         ? ` · ₹${(response.proposedFeePaise / 100).toLocaleString("en-IN")}`
                         : ""}
                       {response.match && <span className="mt-1 block text-sm text-blue-700"><b>Recommended Match — {response.match.score}/100</b> · {response.match.reasons.join(" • ")}</span>}
-                      {response.reliability && <span className="mt-1 block text-sm text-slate-600">⭐ {response.reliability.ratingCount?response.reliability.rating:'New'} · Reliability <b>{response.reliability.score}/100</b> · {response.reliability.completedCases} completed · Arrival {response.reliability.arrivalPerformance}</span>}
+                      {response.reliability && <span className="mt-1 block text-sm text-black">⭐ {response.reliability.ratingCount?response.reliability.rating:'New'} · Reliability <b>{response.reliability.score}/100</b> · {response.reliability.completedCases} completed · Arrival {response.reliability.arrivalPerformance}</span>}
                     </span>
                     <div className="grid gap-2 sm:flex"><button disabled={!response.latitude||!response.longitude} onClick={()=>setSelectedMapResponder(value=>({...value,[item.id]:response.id}))} className="min-h-11 w-full rounded-lg border border-blue-300 px-3 py-2 font-semibold text-blue-800 disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto">View on Map</button><button
                       onClick={() => void selectAnaesthetist(item.id,response)}

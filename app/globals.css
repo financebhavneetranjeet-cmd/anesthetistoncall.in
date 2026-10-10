@@ -213,5 +213,19 @@ li {
   color: #1B5E20;
 }
 .aoc-availability :is(label, legend, h1, h2) {
-  color: #171717;
+  color: #000000;
+}
+
+/* Light surfaces keep black copy even when the phone uses dark mode. */
+.aoc-dashboard,
+.aoc-availability {
+  color: #000000;
+  color-scheme: light;
+  --foreground: #000000;
+  --card-foreground: #000000;
+  --muted-foreground: #000000;
+}
+.aoc-dashboard :is(h1, h2, h3, p, label, legend),
+.aoc-availability :is(h1, h2, h3, p, label, legend) {
+  color: #000000;
 }
