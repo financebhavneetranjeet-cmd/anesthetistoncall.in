@@ -191,3 +191,27 @@ li {
     height: 62px;
   }
 }
+
+/* Readable dashboard actions and availability controls across native mobile themes. */
+.aoc-light-green {
+  background-color: #E8F5E9;
+  border-color: #4CAF50;
+  color: #1B5E20;
+  color-scheme: light;
+}
+.aoc-light-green:focus-visible,
+.aoc-light-green :focus-visible {
+  outline: 2px solid #1B5E20;
+  outline-offset: 2px;
+}
+.aoc-green-value {
+  color: #1B5E20;
+  color-scheme: light;
+}
+.aoc-light-green option {
+  background-color: #E8F5E9;
+  color: #1B5E20;
+}
+.aoc-availability :is(label, legend, h1, h2) {
+  color: #171717;
+}

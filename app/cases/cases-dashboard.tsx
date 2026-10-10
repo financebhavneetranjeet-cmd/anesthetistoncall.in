@@ -120,12 +120,12 @@ export function CasesDashboard({
             <NotificationBell />
             <Link
               href="/calendar"
-              className="grid min-h-11 place-items-center rounded-xl border bg-white px-4 py-2"
+              className="aoc-light-green grid min-h-11 place-items-center rounded-xl border px-4 py-2 font-semibold"
             >
               Show Your Availability
             </Link>
             {role === "hospital" && approved && <Link href="/hospital/ot-dashboard" className="grid min-h-11 place-items-center rounded-xl bg-slate-950 px-4 py-2 font-semibold text-white">OT Live Board</Link>}
-            {role === "anesthetist" && <Link href="/performance" className="grid min-h-11 place-items-center rounded-xl border bg-white px-4 py-2">My performance</Link>}
+            {role === "anesthetist" && <Link href="/performance" className="aoc-light-green grid min-h-11 place-items-center rounded-xl border px-4 py-2 font-semibold">My performance</Link>}
             {(role === "hospital" || role === "surgeon") && (
               <Link
                 href="/planned"
@@ -136,14 +136,14 @@ export function CasesDashboard({
             )}
             <Link
               href="/payments"
-              className="grid min-h-11 place-items-center rounded-xl border bg-white px-4 py-2"
+              className="aoc-light-green grid min-h-11 place-items-center rounded-xl border px-4 py-2 font-semibold"
             >
               Payments
             </Link>
-            {(role === "hospital" || role === "anesthetist") && <Link href="/reviews" className="grid min-h-11 place-items-center rounded-xl border bg-white px-4 py-2">Ratings</Link>}
+            {(role === "hospital" || role === "anesthetist") && <Link href="/reviews" className="aoc-light-green grid min-h-11 place-items-center rounded-xl border px-4 py-2 font-semibold">Ratings</Link>}
             <Link
               href="/notifications"
-              className="grid min-h-11 place-items-center rounded-xl border bg-white px-4 py-2"
+              className="aoc-light-green grid min-h-11 place-items-center rounded-xl border px-4 py-2 font-semibold"
             >
               Notifications
             </Link>
