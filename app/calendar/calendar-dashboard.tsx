@@ -17,12 +17,12 @@ function AvailabilityTimePicker({ name, label, value, onChange }: { name: string
   return <div><label htmlFor={`${name}-hour`} className="text-base font-semibold text-slate-900">{label}</label>
     <input type="hidden" name={name} value={value} />
     <div className="mt-1 flex gap-2">
-      <div className="flex h-12 min-w-0 flex-1 items-center rounded-xl border border-[#4CAF50] bg-[#E8F5E9] px-2 text-[#1B5E20]">
-        <select id={`${name}-hour`} aria-label={`${label} hour`} required value={value ? hour : ""} className="min-w-0 flex-1 bg-[#E8F5E9] text-[#1B5E20]" onChange={e => update(Number(e.target.value), minute, period)}><option value="" disabled>Hour</option>{Array.from({length:12},(_,i)=><option key={i+1}>{i+1}</option>)}</select>
-        <span>:</span><select aria-label={`${label} minute`} value={minute} className="min-w-0 flex-1 bg-[#E8F5E9] text-[#1B5E20]" onChange={e => update(hour,e.target.value,period)}>{Array.from({length:60},(_,i)=><option key={i} value={String(i).padStart(2,"0")}>{String(i).padStart(2,"0")}</option>)}</select>
+      <div className="flex h-12 min-w-0 flex-1 items-center rounded-xl border border-[#4CAF50] aoc-light-green bg-[#E8F5E9] px-2 text-[#1B5E20]">
+        <select id={`${name}-hour`} aria-label={`${label} hour`} required value={value ? hour : ""} className="min-w-0 flex-1 aoc-light-green bg-[#E8F5E9] text-[#1B5E20]" onChange={e => update(Number(e.target.value), minute, period)}><option value="" disabled>Hour</option>{Array.from({length:12},(_,i)=><option key={i+1}>{i+1}</option>)}</select>
+        <span>:</span><select aria-label={`${label} minute`} value={minute} className="min-w-0 flex-1 aoc-light-green bg-[#E8F5E9] text-[#1B5E20]" onChange={e => update(hour,e.target.value,period)}>{Array.from({length:60},(_,i)=><option key={i} value={String(i).padStart(2,"0")}>{String(i).padStart(2,"0")}</option>)}</select>
         <button type="button" aria-label={`Open ${label} clock`} aria-expanded={open} className="min-h-11 px-2" onClick={()=>{setOpen(!open);setFace("hour");}}>◷</button>
       </div>
-      <select aria-label={`${label} AM or PM`} value={period} className="h-12 rounded-xl border border-[#4CAF50] bg-[#E8F5E9] px-3 text-base text-[#1B5E20]" onChange={e => update(hour,minute,e.target.value)}><option>AM</option><option>PM</option></select>
+      <select aria-label={`${label} AM or PM`} value={period} className="h-12 rounded-xl border border-[#4CAF50] aoc-light-green bg-[#E8F5E9] px-3 text-base text-[#1B5E20]" onChange={e => update(hour,minute,e.target.value)}><option>AM</option><option>PM</option></select>
     </div>
     {open && <div role="group" aria-label={`${label} clock picker`} className="mt-2 rounded-xl border bg-white p-3">
       <div className="flex justify-between"><button type="button" onClick={()=>setFace("hour")} aria-pressed={face === "hour"}>Hours</button><button type="button" onClick={()=>setFace("minute")} aria-pressed={face === "minute"}>Minutes</button><button type="button" onClick={()=>setOpen(false)}>Done</button></div>
@@ -73,15 +73,15 @@ export function CalendarDashboard({ role }: { role: string }) {
     } catch (error) { setMsg(error instanceof Error ? error.message : "Could not remove availability."); }
   }
   const preview = availabilityRange(day === "tomorrow" ? dates.tomorrow : dates.today, startTime, endTime);
-  const field = "mt-1 h-12 w-full min-w-0 rounded-xl border border-[#4CAF50] bg-[#E8F5E9] px-3 text-base text-[#1B5E20]";
-  return <main className="min-h-dvh bg-slate-50 p-3 sm:p-8"><div className="mx-auto max-w-5xl">
+  const field = "mt-1 h-12 w-full min-w-0 rounded-xl border border-[#4CAF50] aoc-light-green bg-[#E8F5E9] px-3 text-base text-[#1B5E20]";
+  return <main className="aoc-availability min-h-dvh bg-slate-50 p-3 sm:p-8"><div className="mx-auto max-w-5xl">
     <Link href="/cases" className="font-semibold text-blue-700">← Cases</Link>
     <h1 className="mt-4 text-3xl font-bold text-slate-900">Show Your Availability</h1>
     {role === "anesthetist" && <form onSubmit={save} className="mt-5 grid gap-4 rounded-2xl border bg-white p-4 sm:grid-cols-2">
       <label className="text-base font-semibold text-slate-900">Status<select name="status" className={field}><option value="available">Available</option><option value="unavailable">Unavailable</option></select></label>
       <label className="text-base font-semibold text-slate-900">Location<input value="Amritsar" readOnly className={field} /></label>
       <fieldset className="sm:col-span-2"><legend className="mb-2 text-base font-semibold text-slate-900">Day</legend><div className="grid grid-cols-2 gap-3">{["today", "tomorrow"].map(value => <button key={value} type="button" aria-pressed={day === value} onClick={() => { setDay(value); setDates(availabilityDates()); setMsg(""); }} className={`min-h-12 rounded-xl border p-3 text-base font-semibold ${day === value ? "border-blue-700 bg-blue-700 text-white" : "bg-white text-slate-800"}`}>{value === "today" ? "Today" : "Tomorrow"}</button>)}</div><p className="mt-2 text-sm text-slate-600">{new Date(`${day === "tomorrow" ? dates.tomorrow : dates.today}T12:00:00+05:30`).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "full" })}</p></fieldset>
-      <div><AvailabilityTimePicker name="start" label="Start Time" value={startTime} onChange={setStartTime} /><button type="button" className="mt-2 min-h-11 rounded-xl border border-[#4CAF50] bg-[#E8F5E9] px-4 font-semibold text-[#1B5E20]" onClick={() => { const now = new Date(); setDay("today"); setDates(availabilityDates(now)); setStartTime(now.toLocaleTimeString("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hour12: false })); setMsg(""); }}>Now</button></div>
+      <div><AvailabilityTimePicker name="start" label="Start Time" value={startTime} onChange={setStartTime} /><button type="button" className="mt-2 min-h-11 rounded-xl border border-[#4CAF50] aoc-light-green bg-[#E8F5E9] px-4 font-semibold text-[#1B5E20]" onClick={() => { const now = new Date(); setDay("today"); setDates(availabilityDates(now)); setStartTime(now.toLocaleTimeString("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hour12: false })); setMsg(""); }}>Now</button></div>
       <div><AvailabilityTimePicker name="end" label="End Time" value={endTime} onChange={setEndTime} /><p aria-live="polite" className="mt-2 text-sm text-slate-600">{preview.endDate ? `End Date: ${new Date(`${preview.endDate}T12:00:00+05:30`).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "full" })}${preview.nextDay ? " · Next Day" : ""}` : startTime && endTime ? preview.error : "End Date is calculated automatically."}</p></div>
       <button type="submit" disabled={saving} className="min-h-12 rounded-xl bg-blue-700 p-3 text-base font-bold text-white disabled:opacity-60 sm:col-span-2">{saving ? "Saving…" : "Add Availability"}</button>
       <div className="sm:col-span-2"><ShareLocation onUpdated={() => void load()} /></div>
