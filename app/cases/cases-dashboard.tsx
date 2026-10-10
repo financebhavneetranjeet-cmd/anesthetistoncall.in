@@ -120,12 +120,12 @@ export function CasesDashboard({
             <NotificationBell />
             <Link
               href="/calendar"
-              className="aoc-light-green grid min-h-11 place-items-center rounded-xl border px-4 py-2 font-semibold"
+              className="grid min-h-11 place-items-center rounded-xl border border-[#4CAF50] bg-[#E8F5E9] px-4 py-2 font-semibold text-[#1B5E20] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1B5E20]"
             >
               Show Your Availability
             </Link>
             {role === "hospital" && approved && <Link href="/hospital/ot-dashboard" className="grid min-h-11 place-items-center rounded-xl bg-slate-950 px-4 py-2 font-semibold text-white">OT Live Board</Link>}
-            {role === "anesthetist" && <Link href="/performance" className="aoc-light-green grid min-h-11 place-items-center rounded-xl border px-4 py-2 font-semibold">My performance</Link>}
+            {role === "anesthetist" && <Link href="/performance" className="grid min-h-11 place-items-center rounded-xl border border-[#4CAF50] bg-[#E8F5E9] px-4 py-2 font-semibold text-[#1B5E20] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1B5E20]">My performance</Link>}
             {(role === "hospital" || role === "surgeon") && (
               <Link
                 href="/planned"
@@ -136,14 +136,14 @@ export function CasesDashboard({
             )}
             <Link
               href="/payments"
-              className="aoc-light-green grid min-h-11 place-items-center rounded-xl border px-4 py-2 font-semibold"
+              className="grid min-h-11 place-items-center rounded-xl border border-[#4CAF50] bg-[#E8F5E9] px-4 py-2 font-semibold text-[#1B5E20] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1B5E20]"
             >
               Payments
             </Link>
-            {(role === "hospital" || role === "anesthetist") && <Link href="/reviews" className="aoc-light-green grid min-h-11 place-items-center rounded-xl border px-4 py-2 font-semibold">Ratings</Link>}
+            {(role === "hospital" || role === "anesthetist") && <Link href="/reviews" className="grid min-h-11 place-items-center rounded-xl border border-[#4CAF50] bg-[#E8F5E9] px-4 py-2 font-semibold text-[#1B5E20] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1B5E20]">Ratings</Link>}
             <Link
               href="/notifications"
-              className="aoc-light-green grid min-h-11 place-items-center rounded-xl border px-4 py-2 font-semibold"
+              className="grid min-h-11 place-items-center rounded-xl border border-[#4CAF50] bg-[#E8F5E9] px-4 py-2 font-semibold text-[#1B5E20] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1B5E20]"
             >
               Notifications
             </Link>
