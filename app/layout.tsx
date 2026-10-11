@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { PwaInstall } from "@/components/pwa/pwa-install";
 import { PwaUpdate } from "@/components/pwa/pwa-update";
 import { NotificationPermission } from "@/components/pwa/notification-permission";
-import { RememberSession } from "@/components/auth/remember-session";
+import { SessionContinuity } from "@/components/auth/session-continuity";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -35,7 +35,7 @@ export default function RootLayout({
   return (
     <html lang="en">
       <head><script src="/pwa-bootstrap.js" /></head>
-      <body className="min-w-0 overflow-x-hidden antialiased">{children}<RememberSession /><PwaInstall /><NotificationPermission /><PwaUpdate /></body>
+      <body className="min-w-0 overflow-x-hidden antialiased"><SessionContinuity />{children}<PwaInstall /><NotificationPermission /><PwaUpdate /></body>
     </html>
   );
 }
