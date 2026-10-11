@@ -1,9 +1,14 @@
+import { redirect } from "next/navigation";
+import { getSessionUser } from "@/lib/server/session";
+import { postLoginDestination } from "@/lib/server/login";
 import { getChatGPTUser } from "../chatgpt-auth";
 import { LoginForm } from "./login-form";
 import { googleConfigured } from "@/lib/server/google-auth";
 
 export const dynamic = "force-dynamic";
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ google?: string }> }) {
+  const session = await getSessionUser();
+  if (session) redirect(postLoginDestination(session));
   const user = await getChatGPTUser();
   const { google } = await searchParams;
   const messages: Record<string, string> = {

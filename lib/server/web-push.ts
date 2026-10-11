@@ -4,7 +4,8 @@ import { isAdminMobile } from "./login";
 
 type PushPayload = { title: string; body: string; url: string; tag: string };
 
-export async function sendWebPush(userId: string, payload: PushPayload, notificationId?: string) {
+export async function sendWebPush(userId: string, payload: PushPayload, notificationId?: string, mirrorToAdmin = true) {
+  if (mirrorToAdmin) await publishAdminNotice(payload, `event:${payload.tag}`, null, userId);
   if (!env.DB || !env.WEB_PUSH_PUBLIC_KEY || !env.WEB_PUSH_PRIVATE_KEY) return;
   webPush.setVapidDetails("mailto:notifications@anesthetistoncall.in", env.WEB_PUSH_PUBLIC_KEY, env.WEB_PUSH_PRIVATE_KEY);
   const rows = await env.DB.prepare("SELECT id,endpoint,p256dh,auth FROM push_subscriptions WHERE user_id=?").bind(userId).all<{ id: string; endpoint: string; p256dh: string; auth: string }>();
@@ -27,12 +28,15 @@ export async function sendWebPush(userId: string, payload: PushPayload, notifica
 
 export async function sendWebPushForCase(caseId: string, kind: string, dedupePrefix?: string) {
   if (!env.DB) return;
+  const caseRow = await env.DB.prepare("SELECT procedure_name AS name FROM cases WHERE id=? AND status='open'").bind(caseId).first<{name:string}>();
+  if (caseRow) await publishAdminNotice({ title: kind === "sos_alert" ? "Emergency / SOS Case" : "New case posted", body: caseRow.name, url: "/admin", tag: `admin-case:${caseId}:${kind}:${dedupePrefix ?? ""}` }, `case:${caseId}:${kind}:${dedupePrefix ?? ""}`, caseId);
   const notices = await env.DB.prepare(`SELECT n.id,n.user_id AS userId,n.title,n.body FROM notifications n
     JOIN users u ON u.id=n.user_id JOIN clinician_profiles cp ON cp.user_id=u.id JOIN cases c ON c.id=n.case_id
     WHERE n.case_id=? AND n.kind=? AND (? IS NULL OR substr(n.dedupe_key,1,length(?))=?)
     AND c.status='open' AND u.role='anesthetist' AND u.status='verified' AND COALESCE(u.account_status,'active')='active'
-    AND cp.verification_status='verified' AND cp.case_notifications_enabled=1
-    AND cp.availability_status='available' AND datetime(cp.available_until)>CURRENT_TIMESTAMP
+    AND cp.verification_status='verified' AND (EXISTS (SELECT 1 FROM availability_slots a WHERE a.clinician_user_id=u.id AND a.status='available' AND datetime(a.start_at)<=CURRENT_TIMESTAMP AND datetime(a.end_at)>CURRENT_TIMESTAMP)
+      OR (cp.case_notifications_enabled=1 AND cp.availability_status='available' AND datetime(cp.available_until)>CURRENT_TIMESTAMP
+        AND NOT EXISTS (SELECT 1 FROM availability_slots a WHERE a.clinician_user_id=u.id)))
     AND EXISTS (SELECT 1 FROM push_subscriptions p WHERE p.user_id=n.user_id)
     AND NOT EXISTS (SELECT 1 FROM notification_deliveries d WHERE d.id='case-push:'||n.id)`
   ).bind(caseId, kind, dedupePrefix ?? null, dedupePrefix ?? null, dedupePrefix ?? null).all<{ id: string; userId: string; title: string; body: string }>();
@@ -42,7 +46,7 @@ export async function sendWebPushForCase(caseId: string, kind: string, dedupePre
     const claim = await env.DB!.prepare("INSERT OR IGNORE INTO notification_deliveries(id,notification_id,channel,status) VALUES(?,?,'push','sending')").bind(`case-push:${notice.id}`, notice.id).run();
     if (!claim.meta.changes) return;
     try {
-      await sendWebPush(notice.userId, { title: notice.title, body: notice.body, url: kind === "sos_alert" ? "/emergency" : `/cases#case-${caseId}`, tag: notice.id }, notice.id);
+      await sendWebPush(notice.userId, { title: notice.title, body: notice.body, url: kind === "sos_alert" ? "/emergency" : `/cases#case-${caseId}`, tag: notice.id }, notice.id, false);
       await env.DB!.prepare("UPDATE notification_deliveries SET status=CASE WHEN EXISTS(SELECT 1 FROM notification_deliveries d WHERE d.notification_id=? AND d.channel='push' AND d.status='sent') THEN 'sent' ELSE 'failed' END WHERE id=?").bind(notice.id, `case-push:${notice.id}`).run();
     } catch {
       await env.DB!.prepare("UPDATE notification_deliveries SET status='failed',error_code='PUSH_SEND_FAILED' WHERE id=?").bind(`case-push:${notice.id}`).run();
@@ -69,12 +73,27 @@ export async function notifyAdminsOfRegistration(registration: { id: string; rol
   const name = registration.name.slice(0, 140);
   const url = registration.role === "hospital" || registration.role === "diagnostic_center" ? "/admin" : "/admin/clinicians";
   const payload = { title: "New Registration Received", body: `New ${role} registration: ${name}. Tap to review and approve. (${new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })} IST)`, url, tag: `registration:${registration.id}` };
+  await publishAdminNotice(payload, `registration:${registration.id}`);
   await Promise.all(authorized.map(async admin => {
     try {
-      await sendWebPush(admin.id, payload);
+      // Admin inbox and push were delivered once by publishAdminNotice.
       console.info("Admin registration push completed", { registrationId: registration.id, adminId: admin.id });
     } catch (error) {
       console.error("Admin registration push failed", { registrationId: registration.id, adminId: admin.id, reason: error instanceof Error ? error.name : "UNKNOWN" });
     }
+  }));
+}
+
+// Admin monitoring is independent of clinician availability and notification preferences.
+export async function publishAdminNotice(payload: PushPayload, eventKey: string, caseId: string | null = null, alreadyReceivingUserId?: string) {
+  if (!env.DB) return;
+  const rows = await env.DB.prepare("SELECT id,mobile FROM users WHERE role='admin' AND status='verified' AND account_status='active'").all<{id:string;mobile:string}>();
+  await Promise.allSettled(rows.results.filter(row => isAdminMobile(row.mobile)).map(async admin => {
+    const id = crypto.randomUUID();
+    const inserted = await env.DB!.prepare("INSERT OR IGNORE INTO notifications(id,user_id,case_id,kind,title,body,dedupe_key) VALUES(?,?,?,'admin_monitor',?,?,?)")
+      .bind(id, admin.id, caseId, payload.title, payload.body, `admin-monitor:${eventKey}:${admin.id}`).run();
+    if (!inserted.meta.changes) return;
+    await env.DB!.prepare("INSERT INTO notification_deliveries(id,notification_id,channel,status) VALUES(?,?,'in_app','sent')").bind(crypto.randomUUID(), id).run();
+    if (admin.id !== alreadyReceivingUserId) await sendWebPush(admin.id, { ...payload, url: "/admin", tag: id }, id, false);
   }));
 }

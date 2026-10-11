@@ -2,7 +2,7 @@ import { env } from "cloudflare:workers";
 import { cookies } from "next/headers";
 
 const COOKIE_NAME = "aoc_session";
-const SESSION_DAYS = 14;
+const SESSION_DAYS = 365;
 
 async function sha256(value: string): Promise<string> {
   const bytes = new TextEncoder().encode(value);
@@ -68,5 +68,23 @@ export async function getSessionUser(): Promise<SessionUser | null> {
 
 export async function clearSession(): Promise<void> {
   const jar = await cookies();
+  const token = jar.get(COOKIE_NAME)?.value;
+  if (token && env.DB) await env.DB.prepare("DELETE FROM sessions WHERE token_hash = ?").bind(await sha256(token)).run();
   jar.delete(COOKIE_NAME);
+}
+
+// Invoke only from a route handler, where setting cookies is supported.
+export async function renewSession(): Promise<boolean> {
+  if (!env.DB) return false;
+  const jar = await cookies();
+  const token = jar.get(COOKIE_NAME)?.value;
+  if (!token) return false;
+  const expires = new Date(Date.now() + SESSION_DAYS * 86_400_000);
+  const result = await env.DB.prepare(`UPDATE sessions SET expires_at = ? WHERE token_hash = ?
+    AND datetime(expires_at) > CURRENT_TIMESTAMP
+    AND EXISTS (SELECT 1 FROM users WHERE id = sessions.user_id AND account_status = 'active' AND status != 'suspended')`)
+    .bind(expires.toISOString(), await sha256(token)).run();
+  if (!result.meta.changes) return false;
+  jar.set(COOKIE_NAME, token, { httpOnly: true, secure: true, sameSite: "lax", path: "/", expires });
+  return true;
 }
