@@ -30,6 +30,8 @@ type CaseItem = {
 type ResponseItem = {
   id: string;
   proposedFeePaise: number | null;
+  additionalFeePaise: number;
+  totalFeePaise: number;
   message: string | null;
   status: string;
   clinicianName: string;
@@ -105,7 +107,7 @@ export function CasesDashboard({
     finally { setRespondingId(null); }
   }
   async function selectAnaesthetist(caseId:string,response:ResponseItem){
-    if(!confirm(`Select ${response.clinicianName} for this case? The other responses will be closed.`))return;
+    if(!confirm(`Select ${response.clinicianName} at a total anaesthesia fee of ₹${(response.totalFeePaise/100).toLocaleString("en-IN")} for this case? The other responses will be closed.`))return;
     const selected=await act(`/api/cases/${caseId}/assign`,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({bidId:response.id})},"Offer sent. Waiting for anaesthetist acceptance.");
     if(selected){setResponses(value=>{const next={...value};delete next[caseId];return next});setResponseMaps(value=>{const next={...value};delete next[caseId];return next})}
   }
@@ -246,7 +248,7 @@ export function CasesDashboard({
                     <p className="rounded-xl bg-emerald-50 p-3 font-medium text-emerald-900">
                       You’re marked available
                       {item.currentProposedFeePaise
-                        ? ` at ₹${(item.currentProposedFeePaise / 100).toLocaleString("en-IN")}`
+                        ? ` with an extra bid of ₹${(item.currentProposedFeePaise / 100).toLocaleString("en-IN")} · Total demanded fee ₹${((item.offeredFeePaise + item.currentProposedFeePaise) / 100).toLocaleString("en-IN")}`
                         : ""}
                       .
                     </p>
@@ -280,11 +282,12 @@ export function CasesDashboard({
                             ? item.currentProposedFeePaise / 100
                             : undefined
                         }
-                        placeholder="Optional fee bid ₹"
+                        aria-label="Additional bid above the hospital fee in rupees"
+                        placeholder="Additional bid above hospital fee ₹"
                         className="h-12 min-w-0 w-full rounded-xl border px-3 py-2 sm:flex-1"
                       />
                       <button className="min-h-12 w-full rounded-xl border border-emerald-700 px-4 py-2 font-semibold text-emerald-800 sm:w-auto">
-                        Submit fee bid
+                        Submit additional bid
                       </button>
                     </form>
                   )}
@@ -324,9 +327,8 @@ export function CasesDashboard({
                     <span className="min-w-0 break-words">
                       <b>{response.clinicianName}</b> · {response.qualification}
                       <span className="mt-1 block text-sm text-black">Verification: <b className="capitalize text-emerald-700">{response.verificationStatus}</b> · Distance: <b>{response.distanceMetres!=null?`${(response.distanceMetres/1000).toFixed(1)} km`:"Not shared"}</b>{response.etaMinutes?` · ETA ${response.etaMinutes} min`:""} · Responded {responseTime(response.createdAt)}</span>
-                      {Boolean(item.biddingEnabled)&&response.proposedFeePaise
-                        ? ` · ₹${(response.proposedFeePaise / 100).toLocaleString("en-IN")}`
-                        : ""}
+                      <span className="mt-2 block text-sm text-slate-800">Hospital posted fee: ₹{(item.offeredFeePaise / 100).toLocaleString("en-IN")} · Additional bid: ₹{(response.additionalFeePaise / 100).toLocaleString("en-IN")}</span>
+                      <span className="mt-1 block text-base font-bold text-emerald-900">Total demanded fee for anaesthesia: ₹{(response.totalFeePaise / 100).toLocaleString("en-IN")}</span>
                       {response.match && <span className="mt-1 block text-sm text-blue-700"><b>Recommended Match — {response.match.score}/100</b> · {response.match.reasons.join(" • ")}</span>}
                       {response.reliability && <span className="mt-1 block text-sm text-black">⭐ {response.reliability.ratingCount?response.reliability.rating:'New'} · Reliability <b>{response.reliability.score}/100</b> · {response.reliability.completedCases} completed · Arrival {response.reliability.arrivalPerformance}</span>}
                     </span>
