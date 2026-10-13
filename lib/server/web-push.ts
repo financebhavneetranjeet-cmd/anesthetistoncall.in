@@ -6,17 +6,23 @@ type PushPayload = { title: string; body: string; url: string; tag: string };
 
 export async function sendWebPush(userId: string, payload: PushPayload, notificationId?: string, mirrorToAdmin = true) {
   if (mirrorToAdmin) await publishAdminNotice(payload, `event:${payload.tag}`, null, userId);
-  if (!env.DB || !env.WEB_PUSH_PUBLIC_KEY || !env.WEB_PUSH_PRIVATE_KEY) return;
+  const summary = { attempted: 0, accepted: 0, failed: 0, expired: 0, errors: [] as string[], configured: Boolean(env.DB && env.WEB_PUSH_PUBLIC_KEY && env.WEB_PUSH_PRIVATE_KEY) };
+  if (!env.DB || !env.WEB_PUSH_PUBLIC_KEY || !env.WEB_PUSH_PRIVATE_KEY) return summary;
   webPush.setVapidDetails("mailto:notifications@anesthetistoncall.in", env.WEB_PUSH_PUBLIC_KEY, env.WEB_PUSH_PRIVATE_KEY);
   const rows = await env.DB.prepare("SELECT id,endpoint,p256dh,auth FROM push_subscriptions WHERE user_id=?").bind(userId).all<{ id: string; endpoint: string; p256dh: string; auth: string }>();
+  summary.attempted = rows.results.length;
   await Promise.all(rows.results.map(async (subscription) => {
     try {
-      await webPush.sendNotification({ endpoint: subscription.endpoint, keys: { p256dh: subscription.p256dh, auth: subscription.auth } }, JSON.stringify(payload), { TTL: 300, urgency: "high" });
+      await webPush.sendNotification({ endpoint: subscription.endpoint, keys: { p256dh: subscription.p256dh, auth: subscription.auth } }, JSON.stringify(payload), { TTL: 300, urgency: "high", timeout: 15000 });
+      summary.accepted++;
       if (payload.tag.startsWith("registration:")) console.info("Admin push sent successfully", { registrationId: payload.tag.slice(13), subscriptionId: subscription.id });
       if (notificationId) await env.DB!.prepare("INSERT INTO notification_deliveries(id,notification_id,channel,status) VALUES(?,?,'push','sent')").bind(crypto.randomUUID(), notificationId).run();
     } catch (error) {
+      summary.failed++;
       const statusCode = Number((error as { statusCode?: number }).statusCode ?? 0);
+      summary.errors.push(statusCode ? `HTTP_${statusCode}` : "PUSH_SEND_FAILED");
       if (statusCode === 404 || statusCode === 410) {
+        summary.expired++;
         await env.DB!.prepare("DELETE FROM push_subscriptions WHERE id=?").bind(subscription.id).run();
         if (payload.tag.startsWith("registration:")) console.info("Invalid Admin subscription removed", { subscriptionId: subscription.id, statusCode });
       }
@@ -24,6 +30,7 @@ export async function sendWebPush(userId: string, payload: PushPayload, notifica
       if (notificationId) await env.DB!.prepare("INSERT INTO notification_deliveries(id,notification_id,channel,status,error_code) VALUES(?,?,'push','failed',?)").bind(crypto.randomUUID(), notificationId, statusCode ? `HTTP_${statusCode}` : "PUSH_SEND_FAILED").run();
     }
   }));
+  return summary;
 }
 
 export async function sendWebPushForCase(caseId: string, kind: string, dedupePrefix?: string) {
@@ -56,7 +63,7 @@ export async function sendWebPushForCase(caseId: string, kind: string, dedupePre
 
 // Called only for a newly committed registration. The registration ID is the
 // notification tag, so duplicate subscriptions on a device collapse safely.
-export async function notifyAdminsOfRegistration(registration: { id: string; role: "hospital" | "diagnostic_center" | "anesthetist" | "surgeon"; name: string }) {
+export async function notifyAdminsOfRegistration(registration: { id: string; role: "hospital" | "diagnostic_center" | "anesthetist" | "surgeon"; name: string; approvalRequestId?: string }) {
   if (!env.DB) return;
   const admins = await env.DB.prepare("SELECT u.id, u.mobile FROM users u WHERE u.role='admin' AND u.status='verified' AND u.account_status='active' AND EXISTS (SELECT 1 FROM push_subscriptions p WHERE p.user_id=u.id)").all<{ id: string; mobile: string }>();
   const authorized = admins.results.filter(admin => isAdminMobile(admin.mobile));
@@ -72,8 +79,8 @@ export async function notifyAdminsOfRegistration(registration: { id: string; rol
   const role = { hospital: "Hospital", diagnostic_center: "Diagnostic Center", anesthetist: "Anaesthetist", surgeon: "Surgeon" }[registration.role];
   const name = registration.name.slice(0, 140);
   const url = registration.role === "hospital" || registration.role === "diagnostic_center" ? "/admin" : "/admin/clinicians";
-  const payload = { title: "New Registration Received", body: `New ${role} registration: ${name}. Tap to review and approve. (${new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })} IST)`, url, tag: `registration:${registration.id}` };
-  await publishAdminNotice(payload, `registration:${registration.id}`);
+  const payload = { title: registration.approvalRequestId ? "Approval documents received" : "New Registration Received", body: `${registration.approvalRequestId ? "Verification documents submitted for" : "New " + role + " registration:"} ${name}. Tap to review and approve. (${new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })} IST)`, url, tag: registration.approvalRequestId ? `approval:${registration.approvalRequestId}` : `registration:${registration.id}` };
+  await publishAdminNotice(payload, payload.tag);
   await Promise.all(authorized.map(async admin => {
     try {
       // Admin inbox and push were delivered once by publishAdminNotice.

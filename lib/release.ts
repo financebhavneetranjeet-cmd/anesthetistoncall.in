@@ -7,6 +7,7 @@ export const RELEASES = [
   { version: "1.6", name: "Available Anaesthetist Push Alerts" },
   { version: "1.7", name: "Clear Dashboard Controls" },
   { version: "1.8", name: "Remembered Mobile Login" },
+  { version: "1.9", name: "Owner and Admin Push Tests" },
 ] as const;
 
 export const CURRENT_RELEASE = RELEASES.at(-1)!;
