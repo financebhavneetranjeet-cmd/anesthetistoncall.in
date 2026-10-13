@@ -37,7 +37,7 @@ export async function GET(
   if (!owns) return jsonError("Case not found.", 404);
   const canViewResponderMap = user.role === "hospital" && owns.hospitalId === user.hospitalId && owns.hospitalOwnerUserId === user.id;
   const result = await env.DB.prepare(
-    "SELECT r.id,r.clinician_user_id AS clinicianId,r.proposed_fee_paise AS proposedFeePaise,r.message,r.status,r.created_at AS createdAt,r.distance_metres AS distanceMetres,r.eta_minutes AS etaMinutes,u.full_name AS clinicianName,u.role,cp.qualification,cp.verification_status AS verificationStatus,CASE WHEN ?=1 AND r.status='available' THEN r.response_latitude ELSE NULL END AS latitude,CASE WHEN ?=1 AND r.status='available' THEN r.response_longitude ELSE NULL END AS longitude FROM case_responses r JOIN users u ON u.id=r.clinician_user_id JOIN clinician_profiles cp ON cp.user_id=u.id WHERE r.case_id=? ORDER BY r.created_at ASC",
+    "SELECT r.id,r.clinician_user_id AS clinicianId,r.proposed_fee_paise AS proposedFeePaise,r.message,r.status,strftime('%Y-%m-%dT%H:%M:%SZ',r.created_at) AS createdAt,r.distance_metres AS distanceMetres,r.eta_minutes AS etaMinutes,u.full_name AS clinicianName,u.role,cp.qualification,cp.verification_status AS verificationStatus,CASE WHEN ?=1 AND r.status='available' THEN r.response_latitude ELSE NULL END AS latitude,CASE WHEN ?=1 AND r.status='available' THEN r.response_longitude ELSE NULL END AS longitude FROM case_responses r JOIN users u ON u.id=r.clinician_user_id JOIN clinician_profiles cp ON cp.user_id=u.id WHERE r.case_id=? ORDER BY r.created_at ASC",
   )
     .bind(canViewResponderMap ? 1 : 0, canViewResponderMap ? 1 : 0, id)
     .all();
