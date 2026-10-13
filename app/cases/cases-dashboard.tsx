@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { CaseSms } from "@/components/case-sms";
 import Link from "@/components/native-link";
 import { CaseResponderMap } from "./case-responder-map";
 import { NotificationBell } from "@/components/notifications/notification-bell";
@@ -235,6 +236,7 @@ export function CasesDashboard({
                       ? `₹${(item.offeredFeePaise / 100).toLocaleString("en-IN")}`
                       : "Fee not specified"}
                   </p>
+                  {item.currentResponseStatus === "available" && <CaseSms caseId={item.id} action="availability" refreshKey={item.status}/>}
                   {Boolean(item.biddingEnabled) && item.status === "open" && (
                     <p className="text-sm text-slate-500">
                       Optional bidding enabled
@@ -272,6 +274,7 @@ export function CasesDashboard({
                       {respondingId === item.id ? "Sending response…" : "I’m Available"}
                     </button>
                   )}
+                  {item.currentResponseStatus === "available" && <CaseSms caseId={item.id} action="availability" refreshKey={item.status}/>}
                   {Boolean(item.biddingEnabled) && (
                     <form
                       className="mt-3 grid gap-2 sm:flex sm:flex-wrap"
@@ -401,6 +404,8 @@ export function CasesDashboard({
                   <span className="mt-1 block">Selection message sent to {item.assignedClinicianName || "the selected anaesthetist"}. Awaiting acceptance.</span>
                 </p>
               )}
+              {role === "anesthetist" && item.assignedClinicianUserId===viewerUserId && item.status==="assigned" && <CaseSms caseId={item.id} action="acceptance" refreshKey={item.status}/>}
+              {role === "hospital" && ["offered","assigned"].includes(item.status) && <CaseSms caseId={item.id} action="selection" refreshKey={item.status}/>}
               {role === "hospital" && item.status === "assigned" && (
                 <Link
                   href={`/cases/${item.id}/private`}
