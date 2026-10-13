@@ -62,6 +62,7 @@ export function CasesDashboard({
   );
   const [responseMaps,setResponseMaps]=useState<Record<string,ResponseMap|null>>({});
   const [selectedMapResponder,setSelectedMapResponder]=useState<Record<string,string|null>>({});
+  const [respondingId, setRespondingId] = useState<string | null>(null);
   const [message, setMessage] = useState("");
   const load = useCallback(async () => {
     const response = await fetch("/api/cases");
@@ -96,8 +97,13 @@ export function CasesDashboard({
     if (response.ok){setResponses((value) => ({ ...value, [id]: result.bids }));setResponseMaps(value=>({...value,[id]:result.map}))}
   }
   async function respondToCase(id:string,proposedFeeRupees?:number){
+    if (respondingId) return;
+    setRespondingId(id);
+    try {
     const location=await new Promise<{latitude?:number;longitude?:number}>(resolve=>{if(!navigator.geolocation)return resolve({});navigator.geolocation.getCurrentPosition(position=>resolve({latitude:position.coords.latitude,longitude:position.coords.longitude}),()=>resolve({}),{enableHighAccuracy:false,timeout:7000,maximumAge:60_000})});
     await act(`/api/cases/${id}/bids`,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({proposedFeeRupees,...location})},proposedFeeRupees?"Availability, location and fee bid submitted.":"Hospital notified that you’re available.");
+    } catch { setMessage("Unable to send your response. Please try again."); }
+    finally { setRespondingId(null); }
   }
   async function selectAnaesthetist(caseId:string,response:ResponseItem){
     if(!confirm(`Select ${response.clinicianName} for this case? The other responses will be closed.`))return;
@@ -246,10 +252,11 @@ export function CasesDashboard({
                     </p>
                   ) : (
                     <button
+                      disabled={respondingId !== null}
                       onClick={() => void respondToCase(item.id)}
                       className="min-h-12 w-full rounded-xl bg-emerald-700 px-4 py-2 font-semibold text-white sm:w-auto"
                     >
-                      I’m Available
+                      {respondingId === item.id ? "Sending response…" : "I’m Available"}
                     </button>
                   )}
                   {Boolean(item.biddingEnabled) && (

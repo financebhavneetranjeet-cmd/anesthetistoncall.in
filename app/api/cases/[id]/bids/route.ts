@@ -1,3 +1,4 @@
+import { getCurrentAnaesthetistAvailability } from "@/lib/server/emergency-availability-service";
 import { env } from "cloudflare:workers";
 import { z } from "zod";
 import {
@@ -53,8 +54,8 @@ export async function POST(
   const user = await getSessionUser();
   if (!isVerifiedAnaesthetist(user))
     return jsonError("Verified anaesthetist access required.", 403);
-  const availability = await env.DB.prepare("SELECT 1 AS eligible FROM clinician_profiles WHERE user_id=? AND verification_status='verified' AND case_notifications_enabled=1 AND availability_status='available' AND datetime(available_until)>CURRENT_TIMESTAMP").bind(user.id).first();
-  if (!availability) return jsonError("Turn on Available Now before responding to a case.", 409, "AVAILABILITY_REQUIRED");
+  const availability = await getCurrentAnaesthetistAvailability(user.id);
+  if (!availability) return jsonError("Your saved availability is not active now. Open Show Your Availability and save a period covering the current time.", 409, "AVAILABILITY_REQUIRED");
   const parsed = bidSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success)
     return jsonError(parsed.error.issues[0]?.message ?? "Invalid bid.");
