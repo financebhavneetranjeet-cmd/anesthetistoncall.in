@@ -94,6 +94,7 @@ export function CasesDashboard({
   async function showResponses(id: string) {
     const response = await fetch(`/api/cases/${id}/bids`);
     const result = (await response.json()) as { bids: ResponseItem[];map:ResponseMap|null };
+    if (!response.ok) throw new Error("Unable to load responder locations.");
     if (response.ok){setResponses((value) => ({ ...value, [id]: result.bids }));setResponseMaps(value=>({...value,[id]:result.map}))}
   }
   async function respondToCase(id:string,proposedFeeRupees?:number){
@@ -313,7 +314,7 @@ export function CasesDashboard({
                   {item.responseCount === 1 ? "" : "s"}
                 </button>
               )}
-              {role === "hospital"&&responses[item.id]&&<section className="mt-5 border-t pt-5"><div className="mb-4"><p className="text-xs font-bold uppercase tracking-wider text-blue-700">Available Anaesthetists</p><h3 className="mt-1 text-xl font-bold">Choose a responder</h3></div>{responseMaps[item.id]&&responses[item.id].some(response=>response.status==="available"&&response.latitude&&response.longitude)?<CaseResponderMap hospital={responseMaps[item.id]!.hospital} responders={responses[item.id].filter(response=>response.status==="available"&&response.latitude&&response.longitude).map(response=>({id:response.id,name:response.clinicianName,latitude:Number(response.latitude),longitude:Number(response.longitude)}))} selectedId={selectedMapResponder[item.id]??null}/>:<p className="mb-4 rounded-xl bg-slate-50 p-3 text-sm text-black">Responder locations will appear here when anaesthetists share location with their response.</p>}</section>}
+              {role === "hospital"&&responses[item.id]&&<section className="mt-5 border-t pt-5"><div className="mb-4"><p className="text-xs font-bold uppercase tracking-wider text-blue-700">Available Anaesthetists</p><h3 className="mt-1 text-xl font-bold">Choose a responder</h3></div>{responseMaps[item.id]&&responses[item.id].some(response=>response.status==="available"&&response.latitude&&response.longitude)?<CaseResponderMap hospital={responseMaps[item.id]!.hospital} responders={responses[item.id].filter(response=>response.status==="available"&&response.latitude&&response.longitude).map(response=>({id:response.id,name:response.clinicianName,latitude:Number(response.latitude),longitude:Number(response.longitude)}))} selectedId={selectedMapResponder[item.id]??null} onRefresh={()=>showResponses(item.id)}/>:<p className="mb-4 rounded-xl bg-slate-50 p-3 text-sm text-black">Responder locations will appear here when anaesthetists share location with their response.</p>}</section>}
               {responses[item.id]
                 ?.filter((response) => response.status === "available")
                 .map((response) => (
