@@ -75,10 +75,8 @@ export function CasesDashboard({
   }, []);
   useEffect(() => {
     const timer = setTimeout(() => void load(), 0);
-    const refresh = setInterval(() => void load(), 10_000);
     return () => {
       clearTimeout(timer);
-      clearInterval(refresh);
     };
   }, [load]);
 
@@ -124,6 +122,7 @@ export function CasesDashboard({
             <h1 className="text-2xl font-bold sm:text-3xl">Your cases</h1>
           </div>
           <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:gap-3">
+            <button type="button" onClick={()=>window.location.reload()} className="grid min-h-11 place-items-center rounded-xl border border-blue-300 bg-blue-50 px-4 py-2 font-semibold text-blue-800">Refresh page</button>
             <NotificationBell />
             <Link
               href="/calendar"
