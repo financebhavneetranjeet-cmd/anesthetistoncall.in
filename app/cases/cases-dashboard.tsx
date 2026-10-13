@@ -29,6 +29,7 @@ type CaseItem = {
 };
 type ResponseItem = {
   id: string;
+  clinicianId: string;
   proposedFeePaise: number | null;
   additionalFeePaise: number;
   totalFeePaise: number;
@@ -64,6 +65,7 @@ export function CasesDashboard({
   );
   const [responseMaps,setResponseMaps]=useState<Record<string,ResponseMap|null>>({});
   const [selectedMapResponder,setSelectedMapResponder]=useState<Record<string,string|null>>({});
+  const [selectingCaseId, setSelectingCaseId] = useState<string | null>(null);
   const [respondingId, setRespondingId] = useState<string | null>(null);
   const [message, setMessage] = useState("");
   const load = useCallback(async () => {
@@ -107,9 +109,18 @@ export function CasesDashboard({
     finally { setRespondingId(null); }
   }
   async function selectAnaesthetist(caseId:string,response:ResponseItem){
+    if(selectingCaseId)return;
     if(!confirm(`Select ${response.clinicianName} at a total anaesthesia fee of ₹${(response.totalFeePaise/100).toLocaleString("en-IN")} for this case? The other responses will be closed.`))return;
-    const selected=await act(`/api/cases/${caseId}/assign`,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({bidId:response.id})},"Offer sent. Waiting for anaesthetist acceptance.");
-    if(selected){setResponses(value=>{const next={...value};delete next[caseId];return next});setResponseMaps(value=>{const next={...value};delete next[caseId];return next})}
+    setSelectingCaseId(caseId);
+    try {
+      const selected=await act(`/api/cases/${caseId}/assign`,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({bidId:response.id})},`Selection message sent to ${response.clinicianName}. Awaiting acceptance.`);
+      if(selected){
+        setItems(value=>value.map(item=>item.id===caseId?{...item,status:"offered",assignedClinicianName:response.clinicianName,assignedClinicianUserId:response.clinicianId}:item));
+        setResponses(value=>{const next={...value};delete next[caseId];return next});
+        setResponseMaps(value=>{const next={...value};delete next[caseId];return next});
+      }
+    } catch {setMessage("Unable to confirm selection. Refresh the page to check the case status before trying again.");}
+    finally {setSelectingCaseId(null);}
   }
 
   return (
@@ -317,7 +328,7 @@ export function CasesDashboard({
                 </button>
               )}
               {role === "hospital"&&responses[item.id]&&<section className="mt-5 border-t pt-5"><div className="mb-4"><p className="text-xs font-bold uppercase tracking-wider text-blue-700">Available Anaesthetists</p><h3 className="mt-1 text-xl font-bold">Choose a responder</h3></div>{responseMaps[item.id]&&responses[item.id].some(response=>response.status==="available"&&response.latitude&&response.longitude)?<CaseResponderMap hospital={responseMaps[item.id]!.hospital} responders={responses[item.id].filter(response=>response.status==="available"&&response.latitude&&response.longitude).map(response=>({id:response.id,name:response.clinicianName,latitude:Number(response.latitude),longitude:Number(response.longitude)}))} selectedId={selectedMapResponder[item.id]??null} onRefresh={()=>showResponses(item.id)}/>:<p className="mb-4 rounded-xl bg-slate-50 p-3 text-sm text-black">Responder locations will appear here when anaesthetists share location with their response.</p>}</section>}
-              {responses[item.id]
+              {item.status === "open" && responses[item.id]
                 ?.filter((response) => response.status === "available")
                 .map((response) => (
                   <div
@@ -333,10 +344,11 @@ export function CasesDashboard({
                       {response.reliability && <span className="mt-1 block text-sm text-black">⭐ {response.reliability.ratingCount?response.reliability.rating:'New'} · Reliability <b>{response.reliability.score}/100</b> · {response.reliability.completedCases} completed · Arrival {response.reliability.arrivalPerformance}</span>}
                     </span>
                     <div className="grid gap-2 sm:flex"><button disabled={!response.latitude||!response.longitude} onClick={()=>setSelectedMapResponder(value=>({...value,[item.id]:response.id}))} className="min-h-11 w-full rounded-lg border border-blue-300 px-3 py-2 font-semibold text-blue-800 disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto">View on Map</button><button
+                      disabled={selectingCaseId !== null}
                       onClick={() => void selectAnaesthetist(item.id,response)}
                       className="min-h-11 w-full rounded-lg bg-blue-700 px-3 py-2 text-white sm:w-auto"
                     >
-                      Select Anaesthetist
+                      {selectingCaseId === item.id ? "Sending selection…" : "Select Anaesthetist"}
                     </button></div>
                   </div>
                 ))}
@@ -385,9 +397,8 @@ export function CasesDashboard({
                 )}
               {role === "hospital" && item.status === "offered" && (
                 <p className="mt-5 rounded-xl bg-amber-50 p-3 text-amber-900">
-                  Waiting for{" "}
-                  {item.assignedClinicianName || "the selected anaesthetist"} to
-                  accept. Contact details remain hidden until acceptance.
+                  <strong className="block">Selected: {item.assignedClinicianName || "Anaesthetist"}</strong>
+                  <span className="mt-1 block">Selection message sent to {item.assignedClinicianName || "the selected anaesthetist"}. Awaiting acceptance.</span>
                 </p>
               )}
               {role === "hospital" && item.status === "assigned" && (
