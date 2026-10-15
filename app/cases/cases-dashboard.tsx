@@ -138,38 +138,30 @@ export function CasesDashboard({
           <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:gap-3">
             <button type="button" onClick={()=>window.location.reload()} className="grid min-h-11 place-items-center rounded-xl border border-blue-300 bg-blue-50 px-4 py-2 font-semibold text-blue-800">Refresh page</button>
             <NotificationBell />
+            {role === "hospital" || role === "surgeon" ? (
+              (role === "surgeon" || approved) && <Link href={role === "surgeon" ? "/planned" : "/cases/new"} className="grid min-h-12 place-items-center rounded-xl bg-blue-700 px-4 py-2 font-semibold text-white">Post a Case</Link>
+            ) : <>
             <Link
               href="/calendar"
               className="grid min-h-11 place-items-center rounded-xl border border-[#4CAF50] aoc-light-green bg-[#E8F5E9] px-4 py-2 font-semibold text-[#1B5E20] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1B5E20]"
             >
               Show Your Availability
             </Link>
-            {role === "hospital" && approved && <Link href="/hospital/ot-dashboard" className="grid min-h-11 place-items-center rounded-xl bg-slate-950 px-4 py-2 font-semibold text-white">OT Live Board</Link>}
             {role === "anesthetist" && <Link href="/performance" className="grid min-h-11 place-items-center rounded-xl border border-[#4CAF50] aoc-light-green bg-[#E8F5E9] px-4 py-2 font-semibold text-[#1B5E20] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1B5E20]">My performance</Link>}
-            {(role === "hospital" || role === "surgeon") && (
-              <Link
-                href="/planned"
-                className="grid min-h-11 place-items-center rounded-xl bg-blue-700 px-4 py-2 font-semibold text-white"
-              >
-                Advance case
-              </Link>
-            )}
             <Link
               href="/payments"
               className="grid min-h-11 place-items-center rounded-xl border border-[#4CAF50] aoc-light-green bg-[#E8F5E9] px-4 py-2 font-semibold text-[#1B5E20] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1B5E20]"
             >
               Payments
             </Link>
-            {(role === "hospital" || role === "anesthetist") && <Link href="/reviews" className="grid min-h-11 place-items-center rounded-xl border border-[#4CAF50] aoc-light-green bg-[#E8F5E9] px-4 py-2 font-semibold text-[#1B5E20] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1B5E20]">Ratings</Link>}
+            {role === "anesthetist" && <Link href="/reviews" className="grid min-h-11 place-items-center rounded-xl border border-[#4CAF50] aoc-light-green bg-[#E8F5E9] px-4 py-2 font-semibold text-[#1B5E20] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1B5E20]">Ratings</Link>}
             <Link
               href="/notifications"
               className="grid min-h-11 place-items-center rounded-xl border border-[#4CAF50] aoc-light-green bg-[#E8F5E9] px-4 py-2 font-semibold text-[#1B5E20] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1B5E20]"
             >
               Notifications
             </Link>
-            {((role === "hospital" && approved) ||
-              role === "surgeon" ||
-              role === "anesthetist") && (
+            {role === "anesthetist" && (
               <Link
                 href="/emergency"
                 className="col-span-2 grid min-h-11 place-items-center rounded-xl bg-red-700 px-4 py-2 font-bold text-white"
@@ -177,14 +169,7 @@ export function CasesDashboard({
                 🚨 Emergency / SOS
               </Link>
             )}
-            {role === "hospital" && approved && (
-              <Link
-                href="/cases/new"
-                className="col-span-2 grid min-h-11 place-items-center rounded-xl bg-blue-700 px-4 py-2 font-semibold text-white"
-              >
-                Post a case
-              </Link>
-            )}
+            </>}
           </div>
         </header>
         {message && (

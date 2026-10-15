@@ -12,6 +12,7 @@ export const RELEASES = [
   { version: "1.11", name: "Automatic Installed App Updates" },
   { version: "1.12", name: "Hospital Fee Plus Additional Bid" },
   { version: "1.13", name: "Named Anaesthetist Selection Confirmation" },
+  { version: "1.14", name: "Clearer Forms and Simpler Case Posting" },
 ] as const;
 
 export const CURRENT_RELEASE = RELEASES.at(-1)!;
