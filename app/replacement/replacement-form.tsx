@@ -82,7 +82,7 @@ export function ReplacementForm() {
         <label className="grid gap-1 text-sm font-medium">Estimated duration (minutes)<input required name="duration" type="number" min={15} max={1440} step={1} defaultValue={60} className={control} /></label>
         <p className="text-sm text-slate-500 sm:col-span-2">Do not include patient names, phone numbers or identifying information.</p>
         <button disabled={!hospitals.length} className="min-h-12 rounded-xl bg-blue-700 px-5 py-3 font-bold text-white disabled:opacity-50 sm:col-span-2">{busy ? "Submitting…" : "Find replacement anaesthetist"}</button>
-        <button type="submit" name="action" value="sms" disabled={!hospitals.length} className="min-h-12 rounded-xl border-2 border-blue-700 px-5 py-3 font-bold text-blue-800 disabled:opacity-50 sm:col-span-2">Send SMS from my phone</button>
+        <button type="submit" name="action" value="sms" disabled={!hospitals.length} className="min-h-12 rounded-xl border-2 border-blue-700 px-5 py-3 font-bold text-blue-800 disabled:opacity-50 sm:col-span-2">Send SMS to the available anesthetists</button>
         <p className="text-sm text-slate-500 sm:col-span-2">The SMS button saves your request, then prepares a message for currently available anaesthetists. Review it and tap Send in your phone’s SMS app.</p>
       </fieldset>
     </form>

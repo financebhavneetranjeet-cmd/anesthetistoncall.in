@@ -21,7 +21,7 @@ export function ReplacementSms({ caseId, autoLoad = false }: { caseId: string; a
   const smsUrl = (numbers: string[]) => `sms:${numbers.join(",")}${ios ? "&" : "?"}body=${encodeURIComponent(draft?.message ?? "")}`;
   const button = "inline-flex min-h-11 items-center justify-center rounded-xl bg-blue-700 px-4 py-3 text-center text-sm font-bold text-white";
   return <section className="mt-4 rounded-2xl border bg-white p-4">
-    <button type="button" onClick={() => void load()} disabled={busy} className={`${button} disabled:opacity-50`}>{busy ? "Checking available numbers…" : draft ? "Refresh available numbers" : "Send SMS from my phone"}</button>
+    <button type="button" onClick={() => void load()} disabled={busy} className={`${button} disabled:opacity-50`}>{busy ? "Checking available numbers…" : draft ? "Refresh available numbers" : "Send SMS to the available anesthetists"}</button>
     {error && <p role="alert" className="mt-3 text-sm text-red-700">{error}</p>}
     {draft && (draft.recipients.length ? <>
       <p className="mt-3 font-semibold">{draft.recipients.length} other anaesthetists available now in the hospital’s city</p>
