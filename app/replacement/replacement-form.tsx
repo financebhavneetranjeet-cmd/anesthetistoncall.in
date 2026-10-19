@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "@/components/native-link";
+import { ReplacementSms } from "./replacement-sms";
 
 type Hospital = { id: string; name: string; address: string; city: string };
 type RequestRow = { id: string; procedureName: string; hospitalName: string; scheduledAt: string; offeredFeePaise: number; status: string; responseCount: number };
@@ -15,6 +16,7 @@ export function ReplacementForm() {
   const [loadError, setLoadError] = useState("");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [smsCaseId, setSmsCaseId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const submitting = useRef(false);
   const requestId = useRef<string | null>(null);
@@ -36,6 +38,7 @@ export function ReplacementForm() {
     if (submitting.current) return;
     const form = event.currentTarget;
     const values = new FormData(form);
+    const wantsSms = (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "sms";
     submitting.current = true;
     setBusy(true); setError(""); setSuccess("");
     try {
@@ -45,11 +48,12 @@ export function ReplacementForm() {
       requestId.current ??= crypto.randomUUID();
       const response = await fetch("/api/replacements", {
         method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ requestId: requestId.current, hospitalId, procedureName: values.get("procedureName"), scheduledAt: date.toISOString(), offeredFeeRupees: Number(values.get("fee")), durationMinutes: Number(values.get("duration")), urgency: values.get("urgency"), anaesthesiaType: values.get("anaesthesiaType"), publicNotes: values.get("notes") }),
+        body: JSON.stringify({ requestId: requestId.current, hospitalId, procedureName: values.get("procedureName"), scheduledAt: date.toISOString(), offeredFeeRupees: Number(values.get("fee")), durationMinutes: Number(values.get("duration")) }),
       });
-      const result = await response.json() as { error?: { message?: string } };
+      const result = await response.json() as { case: { id: string }; error?: { message?: string } };
       if (!response.ok) throw new Error(result.error?.message ?? "Unable to submit replacement request.");
       setSuccess("Replacement request posted. Eligible available anaesthetists will be notified. The hospital can review responses and select the replacement.");
+      setSmsCaseId(wantsSms ? result.case.id : null);
       requestId.current = null;
       form.reset(); setHospitalId("");
       await load();
@@ -76,13 +80,13 @@ export function ReplacementForm() {
         <label className="grid gap-1 text-sm font-medium">Reporting time (IST)<input required name="time" type="time" className={control} /></label>
         <label className="grid gap-1 text-sm font-medium">Replacement fee (₹)<input required name="fee" type="number" min={1} max={1000000} step={1} className={control} /></label>
         <label className="grid gap-1 text-sm font-medium">Estimated duration (minutes)<input required name="duration" type="number" min={15} max={1440} step={1} defaultValue={60} className={control} /></label>
-        <label className="grid gap-1 text-sm font-medium">Urgency<select name="urgency" defaultValue="urgent" className={control}><option value="routine">Routine</option><option value="urgent">Urgent</option><option value="emergency">Emergency</option></select></label>
-        <label className="grid gap-1 text-sm font-medium">Anaesthesia type (optional)<input name="anaesthesiaType" maxLength={60} className={control} /></label>
-        <label className="grid gap-1 text-sm font-medium sm:col-span-2">Additional notes (optional)<textarea name="notes" maxLength={800} className={`${control} min-h-24`} /></label>
         <p className="text-sm text-slate-500 sm:col-span-2">Do not include patient names, phone numbers or identifying information.</p>
         <button disabled={!hospitals.length} className="min-h-12 rounded-xl bg-blue-700 px-5 py-3 font-bold text-white disabled:opacity-50 sm:col-span-2">{busy ? "Submitting…" : "Find replacement anaesthetist"}</button>
+        <button type="submit" name="action" value="sms" disabled={!hospitals.length} className="min-h-12 rounded-xl border-2 border-blue-700 px-5 py-3 font-bold text-blue-800 disabled:opacity-50 sm:col-span-2">Send SMS from my phone</button>
+        <p className="text-sm text-slate-500 sm:col-span-2">The SMS button saves your request, then prepares a message for currently available anaesthetists. Review it and tap Send in your phone’s SMS app.</p>
       </fieldset>
     </form>
-    <section className="mt-6 rounded-3xl border bg-white p-5 sm:p-8"><div className="flex items-center justify-between gap-3"><h2 className="text-xl font-bold">My replacement requests</h2><button type="button" onClick={() => void load()} className="min-h-11 px-3 text-sm font-semibold text-blue-700">Refresh</button></div>{!loading && !requests.length && <p className="mt-3 text-slate-600">Your submitted requests will appear here.</p>}{requests.map(item => <article key={item.id} className="mt-4 rounded-xl border p-4"><h3 className="font-bold">{item.procedureName}</h3><p>{item.hospitalName}</p><p className="mt-1 text-sm text-slate-600">{new Date(item.scheduledAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })} IST · ₹{(item.offeredFeePaise / 100).toLocaleString("en-IN")}</p><p className="mt-2 text-sm font-semibold text-blue-800">{item.status} · {item.responseCount} available responses</p></article>)}</section>
+    {smsCaseId && <ReplacementSms key={smsCaseId} caseId={smsCaseId} autoLoad />}
+    <section className="mt-6 rounded-3xl border bg-white p-5 sm:p-8"><div className="flex items-center justify-between gap-3"><h2 className="text-xl font-bold">My replacement requests</h2><button type="button" onClick={() => void load()} className="min-h-11 px-3 text-sm font-semibold text-blue-700">Refresh</button></div>{!loading && !requests.length && <p className="mt-3 text-slate-600">Your submitted requests will appear here.</p>}{requests.map(item => <article key={item.id} className="mt-4 rounded-xl border p-4"><h3 className="font-bold">{item.procedureName}</h3><p>{item.hospitalName}</p><p className="mt-1 text-sm text-slate-600">{new Date(item.scheduledAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })} IST · ₹{(item.offeredFeePaise / 100).toLocaleString("en-IN")}</p><p className="mt-2 text-sm font-semibold text-blue-800">{item.status} · {item.responseCount} available responses</p>{item.status === "open" && item.id !== smsCaseId && <ReplacementSms caseId={item.id} />}</article>)}</section>
   </div></main>;
 }

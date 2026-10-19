@@ -2,7 +2,6 @@ import { env, waitUntil } from "cloudflare:workers";
 import { z } from "zod";
 import { getSessionUser, isVerifiedAnaesthetist } from "@/lib/server/session";
 import { jsonError, jsonOk } from "@/lib/server/http";
-import { sendCasePostedSmsForCase } from "@/lib/server/case-posted-sms";
 import { sendWebPushForCase } from "@/lib/server/web-push";
 
 const caseSchema = z.object({
@@ -12,9 +11,6 @@ const caseSchema = z.object({
   scheduledAt: z.string().datetime(),
   offeredFeeRupees: z.number().int().positive().max(1_000_000),
   durationMinutes: z.number().int().min(15).max(1440),
-  urgency: z.enum(["routine", "urgent", "emergency"]),
-  anaesthesiaType: z.string().trim().max(60).optional(),
-  publicNotes: z.string().trim().max(800).optional(),
 });
 
 export async function GET() {
@@ -44,7 +40,7 @@ export async function POST(request: Request) {
   if (!hospital) return jsonError("Choose an approved hospital.", 400);
   try {
   await env.DB.batch([
-    env.DB.prepare("INSERT INTO cases (id, hospital_id, posted_by_user_id, procedure_name, specialty, location, anaesthesia_type, scheduled_at, offered_fee_paise, urgency, duration_minutes, public_notes, bidding_enabled, status, approved_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', CURRENT_TIMESTAMP)").bind(caseId, hospital.id, user.id, d.procedureName, null, hospital.name, d.anaesthesiaType || "Not specified", d.scheduledAt, d.offeredFeeRupees * 100, d.urgency, d.durationMinutes, "[Replacement requested by anaesthetist] " + (d.publicNotes ?? ""), 0),
+    env.DB.prepare("INSERT INTO cases (id, hospital_id, posted_by_user_id, procedure_name, specialty, location, anaesthesia_type, scheduled_at, offered_fee_paise, urgency, duration_minutes, public_notes, bidding_enabled, status, approved_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', CURRENT_TIMESTAMP)").bind(caseId, hospital.id, user.id, d.procedureName, null, hospital.name, "Not specified", d.scheduledAt, d.offeredFeeRupees * 100, "urgent", d.durationMinutes, "[Replacement requested by anaesthetist]", 0),
     env.DB.prepare("INSERT OR IGNORE INTO case_private_details (id, case_id, patient_initials, patient_age, patient_sex, contact_phone, location_instructions, clinical_notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").bind(caseId, caseId, null, null, null, null, null, null),
     env.DB.prepare(`INSERT OR IGNORE INTO notifications (id,user_id,case_id,kind,title,body,dedupe_key)
       SELECT lower(hex(randomblob(16))),u.id,?,'case_open',CASE WHEN ? IN ('urgent','emergency') THEN 'Urgent replacement required' ELSE 'Replacement anaesthetist required' END,?,'case_open:'||?||':'||u.id
@@ -53,9 +49,8 @@ export async function POST(request: Request) {
       AND cp.verification_status='verified' AND (EXISTS (SELECT 1 FROM availability_slots a WHERE a.clinician_user_id=u.id AND a.status='available' AND datetime(a.start_at)<=CURRENT_TIMESTAMP AND datetime(a.end_at)>CURRENT_TIMESTAMP)
       OR (cp.case_notifications_enabled=1 AND cp.availability_status='available' AND datetime(cp.available_until)>CURRENT_TIMESTAMP
         AND NOT EXISTS (SELECT 1 FROM availability_slots a WHERE a.clinician_user_id=u.id)))
-      AND lower(cp.city)=lower((SELECT city FROM hospitals WHERE id=?))`).bind(caseId, d.urgency, `Replacement required: ${d.procedureName} at ${hospital.name}.`, caseId, user.id, hospital.id),
+      AND lower(cp.city)=lower((SELECT city FROM hospitals WHERE id=?))`).bind(caseId, "urgent", `Replacement required: ${d.procedureName} at ${hospital.name}.`, caseId, user.id, hospital.id),
     env.DB.prepare("INSERT OR IGNORE INTO notification_deliveries(id,notification_id,channel,status) SELECT 'in-app:'||id,id,'in_app','sent' FROM notifications WHERE case_id=? AND kind='case_open'").bind(caseId),
-    env.DB.prepare("INSERT OR IGNORE INTO notification_deliveries(id,notification_id,channel,status,error_code) SELECT 'sms:'||id,id,'sms','skipped','SMS_PENDING' FROM notifications WHERE case_id=? AND kind='case_open'").bind(caseId),
     env.DB.prepare("INSERT OR IGNORE INTO case_audit_events(id,case_id,actor_user_id,event_type,details) VALUES(?,?,?,'replacement_requested',?)").bind(caseId + ':replacement', caseId, user.id, JSON.stringify({hospitalId: hospital.id, offeredFeePaise: d.offeredFeeRupees * 100})),
     env.DB.prepare("INSERT OR IGNORE INTO notifications(id,user_id,case_id,kind,title,body,dedupe_key) VALUES(?,?,?,'replacement_requested','Replacement requested at your hospital',?,?)").bind(caseId + ':hospital', hospital.ownerId, caseId, user.fullName + ' requested a replacement for ' + d.procedureName + '. Review responses in your case dashboard.', 'replacement_requested:' + caseId + ':hospital'),
   ]);
@@ -65,7 +60,6 @@ export async function POST(request: Request) {
     if (saved) return jsonOk({case:{id:caseId,status:saved.status}});
     throw cause;
   }
-  waitUntil(sendCasePostedSmsForCase(caseId));
   waitUntil(sendWebPushForCase(caseId, "case_open"));
   return jsonOk({ case: { id: caseId, status: "open" } }, 201);
 }

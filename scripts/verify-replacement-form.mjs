@@ -27,7 +27,7 @@ env.DB = {
 };
 globalThis.__emailTest = { env, jobs, jar: { get: key => cookies.has(key) ? { value: cookies.get(key) } : undefined, set: (key, value, options) => { assert.equal(options.httpOnly, true); assert.equal(options.secure, true); cookies.set(key, value); }, delete: key => cookies.delete(key) } };
 const bundle = await build({
-  stdin: { contents: `export * from './lib/server/session'; export {GET, POST} from './app/api/replacements/route';`, resolveDir: process.cwd(), loader: "ts" },
+  stdin: { contents: `export * from './lib/server/session'; export {GET, POST} from './app/api/replacements/route'; export {GET as sms} from './app/api/replacements/[id]/sms/route';`, resolveDir: process.cwd(), loader: "ts" },
   bundle: true, platform: "node", format: "esm", write: false,
   plugins: [{ name: "isolated-platform", setup(b) {
     b.onResolve({ filter: /^(cloudflare:workers|next\/headers|next\/server)$/ }, args => ({ path: args.path, namespace: "mock" }));
@@ -51,7 +51,7 @@ seed('other','anesthetist','9000000006');
 sqlite.exec("UPDATE users SET account_status='blocked' WHERE id='blocked'; UPDATE clinician_profiles SET availability_status='unavailable',available_until=NULL WHERE user_id='offline'");
 const hospitalId=crypto.randomUUID();
 sqlite.prepare("INSERT INTO hospitals(id,owner_user_id,name,address,city,approval_status) VALUES(?,'hospital','Test Hospital','Test Address','Amritsar','approved')").run(hospitalId);
-const payload={requestId:crypto.randomUUID(),hospitalId,procedureName:'Test surgery',scheduledAt:new Date(Date.now()+86400000).toISOString(),offeredFeeRupees:5000,durationMinutes:60,urgency:'urgent',publicNotes:'Test replacement'};
+const payload={requestId:crypto.randomUUID(),hospitalId,procedureName:'Test surgery',scheduledAt:new Date(Date.now()+86400000).toISOString(),offeredFeeRupees:5000,durationMinutes:60};
 const post=(body=payload)=>api.POST(new Request('https://example.invalid/api/replacements',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}));
 assert.equal((await post()).status,403);
 await api.createSession('hospital'); assert.equal((await post()).status,403);
@@ -64,6 +64,20 @@ await Promise.all(jobs);
 let row=sqlite.prepare("SELECT * FROM cases WHERE id=?").get(payload.requestId);
 assert.equal(row.posted_by_user_id,'doctor'); assert.equal(row.hospital_id,hospitalId); assert.equal(row.offered_fee_paise,500000); assert.equal(row.status,'open');
 assert.match(row.public_notes,/Replacement/);
+assert.equal(row.urgency,'urgent');
+assert.equal(row.anaesthesia_type,'Not specified');
+assert.equal(sqlite.prepare("SELECT COUNT(*) n FROM notification_deliveries WHERE channel='sms'").get().n,0,'phone SMS must not also send provider SMS');
+for (const id of ['doctor','available','blocked']) sqlite.prepare("INSERT INTO availability_slots(id,clinician_user_id,start_at,end_at,status) VALUES(?,?,datetime('now','-10 minutes'),datetime('now','+1 hour'),'available')").run('slot-'+id,id);
+const smsRequest=()=>api.sms(new Request('https://example.invalid'),{params:Promise.resolve({id:payload.requestId})});
+let draftResponse=await smsRequest(); assert.equal(draftResponse.status,200);
+let draft=await draftResponse.json();
+assert.deepEqual(draft.recipients.map(r=>r.number),['+919000000003'],'only currently available, verified others; excludes self and blocked');
+assert.match(draft.message,/Test surgery/); assert.match(draft.message,/5000/); assert.match(draft.message,/IST/);
+sqlite.exec("UPDATE availability_slots SET end_at=datetime('now','-1 minute') WHERE clinician_user_id='available'");
+assert.equal((await (await smsRequest()).json()).recipients.length,0,'expired availability excluded');
+sqlite.prepare("UPDATE cases SET status='completed' WHERE id=?").run(payload.requestId);
+assert.equal((await smsRequest()).status,404,'closed case has no contact export');
+sqlite.prepare("UPDATE cases SET status='open' WHERE id=?").run(payload.requestId);
 assert.deepEqual(sqlite.prepare("SELECT user_id FROM notifications WHERE kind='case_open' ORDER BY user_id").all().map(r=>r.user_id),['available','other']);
 assert.equal(sqlite.prepare("SELECT COUNT(*) n FROM notifications WHERE user_id='hospital' AND kind='replacement_requested'").get().n,1);
 const alerts=sqlite.prepare("SELECT COUNT(*) n FROM notifications").get().n;
@@ -72,6 +86,7 @@ assert.equal(sqlite.prepare("SELECT COUNT(*) n FROM cases").get().n,1);
 assert.equal(sqlite.prepare("SELECT COUNT(*) n FROM notifications").get().n,alerts);
 let list=await (await api.GET()).json(); assert.equal(list.requests.length,1); assert.equal(list.hospitals.length,1);
 await api.createSession('other');
+assert.equal((await smsRequest()).status,404,'another member cannot retrieve recipients');
 assert.equal((await post()).status,409);
 list=await (await api.GET()).json(); assert.equal(list.requests.length,0);
 sqlite.exec("UPDATE users SET account_status='blocked' WHERE id='other'");
