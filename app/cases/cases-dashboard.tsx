@@ -147,12 +147,14 @@ export function CasesDashboard({
             >
               Show Your Availability
             </Link>
+            {role !== "anesthetist" && (
             <Link
               href="/payments"
               className="grid min-h-11 place-items-center rounded-xl border border-[#4CAF50] aoc-light-green bg-[#E8F5E9] px-4 py-2 font-semibold text-[#1B5E20] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1B5E20]"
             >
               Payments
             </Link>
+            )}
             {role !== "anesthetist" && (
             <Link
               href="/notifications"
