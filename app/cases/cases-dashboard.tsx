@@ -161,6 +161,7 @@ export function CasesDashboard({
               Notifications
             </Link>
             )}
+            {role === "anesthetist" && <Link href="/replacement" className="col-span-2 grid min-h-12 place-items-center rounded-xl bg-blue-700 px-4 py-3 text-center font-bold text-white">Find another anesthetist for replacement</Link>}
             {role === "anesthetist" && (
               <Link
                 href="/emergency"

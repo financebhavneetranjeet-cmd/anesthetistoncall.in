@@ -1,7 +1,7 @@
 import { env } from "cloudflare:workers";
 import { getSessionUser, isVerifiedAnaesthetist } from "@/lib/server/session";
 import { jsonError, jsonOk } from "@/lib/server/http";
-import { EMERGENCY_AVAILABLE_ANAESTHETISTS_SQL } from "@/lib/server/emergency-availability.mjs";
+import { replacementRecipients } from "@/lib/server/replacement-recipients";
 
 export async function GET(_: Request, { params }: { params: Promise<{ id: string }> }) {
   if (!env.DB) return jsonError("Database unavailable.", 503);
@@ -17,17 +17,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
     .bind(id, user.id).first<{ procedureName: string; scheduledAt: string; durationMinutes: number; offeredFeePaise: number; hospitalName: string; city: string }>();
   if (!item) return jsonError("An open replacement request belonging to you is required.", 404);
   // Contact details are only returned to the verified owner of this open request.
-  const available = await env.DB.prepare(`SELECT u.full_name AS name,u.mobile FROM (${EMERGENCY_AVAILABLE_ANAESTHETISTS_SQL}) a
-    JOIN users u ON u.id=a.clinicianId JOIN clinician_profiles cp ON cp.user_id=u.id
-    WHERE u.id<>? AND lower(cp.city)=lower(?) ORDER BY u.full_name`).bind(user.id, item.city).all<{ name: string; mobile: string }>();
-  const seen = new Set<string>();
-  const recipients = available.results.flatMap(row => {
-    const digits = row.mobile.replace(/\D/g, "");
-    const local = digits.length === 12 && digits.startsWith("91") ? digits.slice(2) : digits;
-    if (!/^[6-9]\d{9}$/.test(local) || seen.has(local)) return [];
-    seen.add(local);
-    return [{ name: row.name, number: `+91${local}` }];
-  });
+  const recipients = (await replacementRecipients(env.DB,user.id,item.city)).map(({name,number}) => ({name,number}));
   const time = new Date(item.scheduledAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", hour12: true });
   const message = `${user.fullName}: Anaesthetist replacement needed at ${item.hospitalName}, ${item.city}. Procedure: ${item.procedureName}. Reporting: ${time} IST. Duration: ${item.durationMinutes} min. Fee: Rs ${item.offeredFeePaise / 100}. Please respond if available: https://anesthetistoncall.in/cases`;
   return jsonOk({ recipients, message });
