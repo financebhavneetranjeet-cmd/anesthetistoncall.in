@@ -12,3 +12,11 @@ for(const ios of [false,true]){
  globalThis.smsFixture.refs[0].current=0;let prevented=false;anchors[0].props.onClick({preventDefault(){prevented=true;}});assert.equal(prevented,true,'expired draft blocks native launch');await new Promise(resolve=>setImmediate(resolve));
 }
 console.log('PASS: Android/iOS recipient and body encoding, group and individual native tap, no network before launch, expired-draft blocking.');
+
+globalThis.smsFixture={states:[{recipients:[],message:'',requesterAvailable:true},false,'',false],refs:[{current:Date.now()+15000},{current:0}],si:0,ri:0};
+const empty=ReplacementSms({caseId:'fixture'});
+assert.equal(links(empty).length,0,'no SMS links without another recipient');
+const content=JSON.stringify(empty);
+assert.match(content,/Other anaesthetists available for SMS:/);
+assert.match(content,/Your own number is excluded/);
+console.log('PASS: zero-recipient count and own-number explanation remain visible without a fake SMS link.');

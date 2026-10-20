@@ -20,5 +20,9 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
   const recipients = (await replacementRecipients(env.DB,user.id,item.city)).map(({name,number}) => ({name,number}));
   const time = new Date(item.scheduledAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", hour12: true });
   const message = `${user.fullName}: Anaesthetist replacement needed at ${item.hospitalName}, ${item.city}. Procedure: ${item.procedureName}. Reporting: ${time} IST. Duration: ${item.durationMinutes} min. Fee: Rs ${item.offeredFeePaise / 100}. Please respond if available: https://anesthetistoncall.in/cases`;
-  return jsonOk({ recipients, message });
+  // Explain why the public count may include the requesting anaesthetist.
+  const ownAvailability = await env.DB.prepare(`SELECT 1 FROM availability_slots WHERE clinician_user_id=? AND status='available' AND datetime(start_at)<=CURRENT_TIMESTAMP AND datetime(end_at)>CURRENT_TIMESTAMP LIMIT 1`).bind(user.id).first();
+  const response = jsonOk({ recipients, message, requesterAvailable: !!ownAvailability });
+  response.headers.set("Cache-Control", "no-store");
+  return response;
 }
