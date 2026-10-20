@@ -1,3 +1,4 @@
+import { requireCompletionFeedback } from "@/lib/server/completion-feedback";
 import { env } from "cloudflare:workers";
 import { z } from "zod";
 import {
@@ -68,6 +69,7 @@ export async function POST(req: Request) {
       "Approved hospital or verified surgeon access required.",
       403,
     );
+  const feedbackRequired=await requireCompletionFeedback(u.id);if(feedbackRequired)return feedbackRequired;
   const p = schema.safeParse(await req.json().catch(() => null));
   if (!p.success)
     return jsonError(p.error.issues[0]?.message ?? "Invalid SOS details.");

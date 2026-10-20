@@ -36,6 +36,8 @@ function load(path) {
   return exports;
 }
 modules['@/lib/server/session'] = { ...load('lib/server/session.ts'), getSessionUser: async () => user };
+modules['./http'] = modules['@/lib/server/http'];
+modules['@/lib/server/completion-feedback'] = load('lib/server/completion-feedback.ts');
 const cases = load('app/api/cases/route.ts');
 const planned = load('app/api/planned/route.ts');
 const payload = { hospitalId, procedureName: 'Test procedure', location: 'Test Hospital', scheduledAt: new Date(Date.now() + 86400000).toISOString(), offeredFeeRupees: 5000, urgency: 'routine', durationMinutes: 60 };

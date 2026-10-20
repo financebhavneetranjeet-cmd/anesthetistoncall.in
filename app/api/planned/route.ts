@@ -1,3 +1,4 @@
+import { requireCompletionFeedback } from "@/lib/server/completion-feedback";
 import { env } from "cloudflare:workers";
 import { z } from "zod";
 import { getSessionUser, isApprovedHospital, isVerifiedClinician } from "@/lib/server/session";
@@ -20,6 +21,7 @@ export async function POST(request: Request) {
   if (!env.DB) return jsonError("Database unavailable.", 503);
   const user = await getSessionUser();
   if (!user || (!isApprovedHospital(user) && !(isVerifiedClinician(user) && user.role === "surgeon"))) return jsonError("Authorized poster required.", 403);
+  const feedbackRequired=await requireCompletionFeedback(user.id);if(feedbackRequired)return feedbackRequired;
   const parsed = schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return jsonError(parsed.error.issues[0]?.message ?? "Invalid booking.");
   const data = parsed.data;

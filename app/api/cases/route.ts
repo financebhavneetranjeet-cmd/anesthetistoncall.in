@@ -1,3 +1,4 @@
+import { requireCompletionFeedback } from "@/lib/server/completion-feedback";
 import { env, waitUntil } from "cloudflare:workers";
 import { z } from "zod";
 import { getSessionUser, isApprovedHospital, isVerifiedAnaesthetist, isVerifiedClinician } from "@/lib/server/session";
@@ -32,6 +33,7 @@ export async function POST(request: Request) {
   const user = await getSessionUser();
   if (!user) return jsonError("Please login to post a case.", 401, "LOGIN_REQUIRED");
   if (!isApprovedHospital(user)) return jsonError("Only approved hospitals can post cases.", 403, "HOSPITAL_APPROVAL_REQUIRED");
+  const feedbackRequired=await requireCompletionFeedback(user.id);if(feedbackRequired)return feedbackRequired;
   const parsed = caseSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return jsonError(parsed.error.issues[0]?.message ?? "Invalid case details.");
   if (new Date(parsed.data.scheduledAt).getTime() <= Date.now()) return jsonError("Scheduled time must be in the future.");
