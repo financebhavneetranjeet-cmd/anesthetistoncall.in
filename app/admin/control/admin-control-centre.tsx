@@ -132,6 +132,7 @@ export function AdminControlCentre() {
           <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap">
             <Link href="/admin/performance" className="grid min-h-11 place-items-center rounded-xl border bg-white px-3 py-2 text-center sm:px-4">Ranking controls</Link>
             <Link href="/admin/reviews" className="grid min-h-11 place-items-center rounded-xl border bg-white px-3 py-2 text-center sm:px-4">Review moderation</Link>
+            <Link href="/admin/case-history" className="grid min-h-11 place-items-center rounded-xl border bg-white px-3 py-2 text-center font-semibold">Case history</Link>
             <Link href="/admin/incidents" className="grid min-h-11 place-items-center rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-center font-semibold text-red-800 sm:px-4">Cancellation & no-show review</Link>
             <Link href="/admin/safety" className="grid min-h-11 place-items-center rounded-xl border border-red-300 bg-red-50 px-3 py-2 text-center font-semibold text-red-900 sm:px-4">Clinical safety governance</Link>
             <Link

@@ -18,6 +18,7 @@ type CaseItem = {
   status: string;
   urgency: string;
   durationMinutes: number | null;
+  caseStartedAt: string | null;
   publicNotes: string | null;
   hospitalName: string;
   biddingEnabled: number;
@@ -80,7 +81,14 @@ export function CasesDashboard({
   }, []);
   useEffect(() => {
     const timer = setTimeout(() => void load(), 0);
+    const refresh = () => { if(document.visibilityState === "visible") void load().catch(()=>setMessage("Unable to refresh cases. Please retry.")); };
+    const poll=setInterval(refresh,15000);
+    window.addEventListener("focus",refresh);
+    document.addEventListener("visibilitychange",refresh);
     return () => {
+      clearInterval(poll);
+      window.removeEventListener("focus",refresh);
+      document.removeEventListener("visibilitychange",refresh);
       clearTimeout(timer);
     };
   }, [load]);
@@ -187,6 +195,7 @@ export function CasesDashboard({
               key={item.id}
               className="min-w-0 rounded-2xl border bg-white p-4 shadow-sm sm:p-5"
             >
+              <p className="mb-3 font-bold text-blue-800">{item.status === "open" ? "Open case" : "Your active case"}</p>
               <div className="grid min-w-0 gap-3 sm:flex sm:flex-wrap sm:justify-between">
                 <div className="min-w-0">
                   <div className="flex flex-wrap gap-2">
@@ -363,10 +372,11 @@ export function CasesDashboard({
                       }
                       className="min-h-12 w-full rounded-xl border border-red-300 bg-white px-4 py-2 font-semibold text-red-700 sm:w-auto"
                     >
-                      Decline assignment
+                      Cannot attend - reopen case
                     </button>
                   </div>
                 )}
+              {role === "anesthetist" && item.status === "assigned" && !item.caseStartedAt && item.assignedClinicianUserId === viewerUserId && <button className="mt-4 min-h-12 rounded-xl border border-red-300 px-4 py-2 font-semibold text-red-700" onClick={()=>confirm("Cannot attend? This case will reopen for fresh responses.")&&void act(`/api/cases/${item.id}/decline`,{method:"POST"},"Case reopened for fresh responses.")}>Cannot attend - reopen case</button>}
               {role === "anesthetist" &&
                 ["assigned", "completed"].includes(item.status) &&
                 item.assignedClinicianUserId === viewerUserId && (
