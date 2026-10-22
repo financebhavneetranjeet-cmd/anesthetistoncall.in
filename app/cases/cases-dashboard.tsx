@@ -71,7 +71,7 @@ export function CasesDashboard({
   const [respondingId, setRespondingId] = useState<string | null>(null);
   const [message, setMessage] = useState("");
   const load = useCallback(async () => {
-    const response = await fetch("/api/cases");
+    const response = await fetch("/api/cases", { cache: "no-store" });
     const result = (await response.json()) as {
       cases: CaseItem[];
       error?: { message?: string };
