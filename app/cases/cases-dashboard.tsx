@@ -21,6 +21,8 @@ type CaseItem = {
   caseStartedAt: string | null;
   publicNotes: string | null;
   hospitalName: string;
+  postedByName: string | null;
+  postedByRole: string | null;
   biddingEnabled: number;
   responseCount: number;
   currentResponseStatus: string | null;
@@ -198,51 +200,18 @@ export function CasesDashboard({
               <p className="mb-3 font-bold text-blue-800">{item.status === "open" ? "Open case" : "Your active case"}</p>
               <div className="grid min-w-0 gap-3 sm:flex sm:flex-wrap sm:justify-between">
                 <div className="min-w-0">
-                  <div className="flex flex-wrap gap-2">
-                    <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-bold uppercase text-blue-800">
-                      {item.urgency}
-                    </span>
-                    <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold uppercase text-emerald-800">
-                      {statusLabel(item.status)}
-                    </span>
-                  </div>
-                  <h2 className="mt-3 break-words text-xl font-bold">
+                  <h2 className="break-words text-xl font-bold">
                     {item.procedureName}
                   </h2>
-                  <p className="break-words text-black">
-                    {item.specialty || "Specialty not specified"} ·{" "}
-                    {item.hospitalName}
+                  <p className="mt-1 break-words text-black">At {item.hospitalName}</p>
+                  <p className="mt-2 text-sm leading-6">
+                    Reporting time: {new Date(item.scheduledAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "2-digit", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", hour12: true }).replace(/\b(am|pm)\b/g, value => value.toUpperCase())}
                   </p>
-                  <p className="break-words text-black">
-                    {item.location || item.hospitalName} ·{" "}
-                    {item.anaesthesiaType}
+                  <p className="mt-2 break-words text-sm text-black">
+                    Sent by: {item.postedByName || "Name unavailable"} · {item.postedByRole === "anesthetist" ? "Anaesthetist" : item.postedByRole === "hospital" ? "Hospital personnel" : item.postedByRole === "surgeon" ? "Surgeon" : "Role unavailable"}
                   </p>
-                  {role === "anesthetist" && item.hospitalReliability && <p className="mt-2 text-sm text-black">⭐ {item.hospitalReliability.ratingCount?item.hospitalReliability.rating:'New'} · Hospital reliability <b>{item.hospitalReliability.score==null?"Not enough data":`${item.hospitalReliability.score}/100`}</b> · Payment {item.hospitalReliability.paymentReliability==null?"No history":`${item.hospitalReliability.paymentReliability}%`} · {item.hospitalReliability.completedCases} completed</p>}
-                </div>
-                <div className="sm:text-right">
-                  <p className="text-lg font-bold">
-                    {item.offeredFeePaise > 0
-                      ? `₹${(item.offeredFeePaise / 100).toLocaleString("en-IN")}`
-                      : "Fee not specified"}
-                  </p>
-                  {Boolean(item.biddingEnabled) && item.status === "open" && (
-                    <p className="text-sm text-slate-500">
-                      Optional bidding enabled
-                    </p>
-                  )}
                 </div>
               </div>
-              <p className="mt-4 text-sm leading-6">
-                Report: {new Date(item.scheduledAt).toLocaleString("en-IN", { hour12: true })}{" "}
-                {item.durationMinutes
-                  ? `· ${item.durationMinutes} min expected`
-                  : ""}
-              </p>
-              {item.publicNotes && (
-                <p className="mt-2 break-words text-black">
-                  {item.publicNotes}
-                </p>
-              )}
               {role === "anesthetist" && item.status === "open" && (
                 <div className="mt-5 border-t pt-4">
                   {item.currentResponseStatus === "available" ? (
@@ -332,7 +301,6 @@ export function CasesDashboard({
                       <span className="mt-2 block text-sm text-slate-800">Hospital posted fee: ₹{(item.offeredFeePaise / 100).toLocaleString("en-IN")} · Additional bid: ₹{(response.additionalFeePaise / 100).toLocaleString("en-IN")}</span>
                       <span className="mt-1 block text-base font-bold text-emerald-900">Total demanded fee for anaesthesia: ₹{(response.totalFeePaise / 100).toLocaleString("en-IN")}</span>
                       {response.match && <span className="mt-1 block text-sm text-blue-700"><b>Recommended Match — {response.match.score}/100</b> · {response.match.reasons.join(" • ")}</span>}
-                      {response.reliability && <span className="mt-1 block text-sm text-black">⭐ {response.reliability.ratingCount?response.reliability.rating:'New'} · Reliability <b>{response.reliability.score==null?"Not enough data":`${response.reliability.score}/100`}</b> · {response.reliability.completedCases} completed · Arrival {response.reliability.arrivalPerformance}</span>}
                     </span>
                     <div className="grid gap-2 sm:flex"><button disabled={!response.latitude||!response.longitude} onClick={()=>setSelectedMapResponder(value=>({...value,[item.id]:response.id}))} className="min-h-11 w-full rounded-lg border border-blue-300 px-3 py-2 font-semibold text-blue-800 disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto">View on Map</button><button
                       disabled={selectingCaseId !== null}
