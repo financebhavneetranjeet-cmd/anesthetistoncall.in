@@ -119,7 +119,7 @@ export async function POST(req: Request) {
   await alertEligibleAnaesthetists(
     id,
     1,
-    `${h.name}: ${d.procedureName}. Arrival needed ${arrival.toLocaleString("en-IN")}. Offer ₹${d.offeredFeeRupees.toLocaleString("en-IN")}.`,
+    `${h.name}: ${d.procedureName}. Arrival needed ${arrival.toLocaleString("en-IN", { hour12: true })}. Offer ₹${d.offeredFeeRupees.toLocaleString("en-IN")}.`,
   );
   await auditCase(id, u.id, "sos_posted", {
     originalOfferedFeePaise: d.offeredFeeRupees * 100,

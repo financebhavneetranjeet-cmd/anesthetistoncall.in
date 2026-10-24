@@ -233,7 +233,7 @@ export function CasesDashboard({
                 </div>
               </div>
               <p className="mt-4 text-sm leading-6">
-                Report: {new Date(item.scheduledAt).toLocaleString("en-IN")}{" "}
+                Report: {new Date(item.scheduledAt).toLocaleString("en-IN", { hour12: true })}{" "}
                 {item.durationMinutes
                   ? `· ${item.durationMinutes} min expected`
                   : ""}

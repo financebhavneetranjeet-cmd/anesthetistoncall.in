@@ -88,7 +88,7 @@ export async function notifyAdminsOfRegistration(registration: { id: string; rol
   const role = { hospital: "Hospital", diagnostic_center: "Diagnostic Center", anesthetist: "Anaesthetist", surgeon: "Surgeon" }[registration.role];
   const name = registration.name.slice(0, 140);
   const url = registration.role === "hospital" || registration.role === "diagnostic_center" ? "/admin" : "/admin/clinicians";
-  const payload = { title: registration.approvalRequestId ? "Approval documents received" : "New Registration Received", body: `${registration.approvalRequestId ? "Verification documents submitted for" : "New " + role + " registration:"} ${name}. Tap to review and approve. (${new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })} IST)`, url, tag: registration.approvalRequestId ? `approval:${registration.approvalRequestId}` : `registration:${registration.id}` };
+  const payload = { title: registration.approvalRequestId ? "Approval documents received" : "New Registration Received", body: `${registration.approvalRequestId ? "Verification documents submitted for" : "New " + role + " registration:"} ${name}. Tap to review and approve. (${new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" , hour12: true })} IST)`, url, tag: registration.approvalRequestId ? `approval:${registration.approvalRequestId}` : `registration:${registration.id}` };
   await publishAdminNotice(payload, payload.tag);
   await Promise.all(authorized.map(async admin => {
     try {

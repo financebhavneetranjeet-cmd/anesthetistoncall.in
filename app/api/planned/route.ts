@@ -43,7 +43,7 @@ export async function POST(request: Request) {
         AND NOT EXISTS (SELECT 1 FROM availability_slots a WHERE a.clinician_user_id=u.id)))
       AND EXISTS(SELECT 1 FROM availability_slots a WHERE a.clinician_user_id=u.id AND a.status IN('available','tentative') AND datetime(a.start_at)<=datetime(?) AND datetime(a.end_at)>=datetime(?,'+'||?||' minutes'))
       AND NOT EXISTS(SELECT 1 FROM cases x WHERE x.assigned_clinician_user_id=u.id AND x.booking_status='confirmed' AND datetime(x.scheduled_at)<datetime(?,'+'||(?+30)||' minutes') AND datetime(x.scheduled_at,'+'||(x.duration_minutes+x.booking_buffer_minutes)||' minutes')>datetime(?))`)
-      .bind(id, `${hospital.name}: ${data.procedureName} on ${new Date(data.scheduledAt).toLocaleString("en-IN")}. Offer ₹${data.offeredFeeRupees}.`, id, data.scheduledAt, data.scheduledAt, data.durationMinutes, data.scheduledAt, data.durationMinutes, data.scheduledAt),
+      .bind(id, `${hospital.name}: ${data.procedureName} on ${new Date(data.scheduledAt).toLocaleString("en-IN", { hour12: true })}. Offer ₹${data.offeredFeeRupees}.`, id, data.scheduledAt, data.scheduledAt, data.durationMinutes, data.scheduledAt, data.durationMinutes, data.scheduledAt),
   ]);
   await auditCase(id, user.id, "advance_case_posted", { offeredFeePaise: data.offeredFeeRupees * 100, estimatedDurationMinutes: data.durationMinutes });
   await sendWebPushForCase(id, "planned_case");
