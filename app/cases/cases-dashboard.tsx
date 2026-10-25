@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { ArrowRightLeft, CalendarClock, RefreshCw } from "lucide-react";
 import { CaseSms } from "@/components/case-sms";
 import Link from "@/components/native-link";
 import { CaseResponderMap } from "./case-responder-map";
@@ -163,15 +164,16 @@ export function CasesDashboard({
             <h1 className="text-2xl font-bold sm:text-3xl">Your cases</h1>
           </div>
           <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:gap-3">
-            <button type="button" onClick={()=>window.location.reload()} className="grid min-h-11 place-items-center rounded-xl border border-blue-300 bg-blue-50 px-4 py-2 font-semibold text-blue-800">Refresh page</button>
+            <button type="button" onClick={()=>window.location.reload()} className="group inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl border border-slate-300 bg-white px-4 py-3 font-semibold text-slate-700 shadow-sm transition hover:border-blue-400 hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"><RefreshCw aria-hidden="true" className="size-5 shrink-0 motion-safe:transition-transform motion-safe:group-hover:rotate-180" />Refresh page</button>
             {role !== "anesthetist" && <NotificationBell />}
             {role === "hospital" || role === "surgeon" ? (
               (role === "surgeon" || approved) && <Link href={role === "surgeon" ? "/planned" : "/cases/new"} className="grid min-h-12 place-items-center rounded-xl bg-blue-700 px-4 py-2 font-semibold text-white">Post a Case</Link>
             ) : <>
             <Link
               href="/calendar"
-              className="grid min-h-11 place-items-center rounded-xl border border-[#4CAF50] aoc-light-green bg-[#E8F5E9] px-4 py-2 font-semibold text-[#1B5E20] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1B5E20]"
+              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl border border-emerald-700 bg-emerald-700 px-4 py-3 text-center font-semibold text-white shadow-sm transition hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
             >
+              <CalendarClock aria-hidden="true" className="size-5 shrink-0" />
               Show Your Availability
             </Link>
             {role !== "anesthetist" && (
@@ -190,7 +192,7 @@ export function CasesDashboard({
               Notifications
             </Link>
             )}
-            {role === "anesthetist" && <Link href="/replacement" className="col-span-2 grid min-h-12 place-items-center rounded-xl bg-blue-700 px-4 py-3 text-center font-bold text-white">Find another anesthetist for replacement</Link>}
+            {role === "anesthetist" && <Link href="/replacement" className="col-span-2 flex min-h-20 items-center justify-center gap-3 rounded-2xl bg-gradient-to-br from-blue-700 to-indigo-800 px-5 py-4 text-center text-white shadow-md transition hover:from-blue-800 hover:to-indigo-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-white/15"><ArrowRightLeft aria-hidden="true" className="size-5" /></span><span><span className="block font-bold">Find Another Anesthetist</span><span className="mt-1 block text-sm font-medium text-blue-100">Request a replacement</span></span></Link>}
             </>}
           </div>
         </header>
