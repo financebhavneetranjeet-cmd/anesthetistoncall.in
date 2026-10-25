@@ -41,4 +41,17 @@ assert.equal((await remove('recent')).status,409,'Even expired open cases with a
 const after=(await (await load('app/api/admin/control/route.ts').GET(new Request('https://test/api'))).json()).cases;
 assert.ok(!after.some(c=>['completed','cancelled','expired','replacement'].includes(c.id)));
 assert.equal(db.prepare('SELECT COUNT(*) n FROM cases').get().n,11,'No case records physically removed');
+const cancellationAudits=[];
+modules['@/lib/server/audit']={recordAdminAudit:async(...args)=>cancellationAudits.push(args)};
+const cancelRoute=load('app/api/admin/cases/[id]/status/route.ts');
+const cancel=id=>cancelRoute.POST(new Request('https://test/api',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({status:'cancelled'})}),{params:Promise.resolve({id})});
+db.exec("INSERT INTO cases(id,hospital_id,posted_by_user_id,procedure_name,anaesthesia_type,location,scheduled_at,offered_fee_paise,duration_minutes,status,assigned_clinician_user_id) SELECT 'replacement-linked',hospital_id,posted_by_user_id,procedure_name,anaesthesia_type,location,scheduled_at,offered_fee_paise,duration_minutes,'replacement_required','owner' FROM cases WHERE id='completed'");
+assert.equal((await remove('replacement-linked')).status,409,'Assigned replacement case requires explicit cancellation');
+admin=null;assert.equal((await cancel('replacement-linked')).status,403,'Non-admin cannot cancel');
+admin={actor:'test-admin@example.test',name:'Test admin'};
+assert.equal((await cancel('replacement-linked')).status,200,'Admin can cancel replacement-required case');
+assert.equal(db.prepare("SELECT status FROM cases WHERE id='replacement-linked'").get().status,'cancelled');
+assert.equal((await remove('replacement-linked')).status,200,'Delete opens only after explicit cancellation');
+assert.equal(cancellationAudits.length,1);
+assert.equal((await cancel('completed')).status,409,'Completed records cannot be cancelled');
 db.close();console.log('Admin completed/cancelled/expired-case delete: access denial, status restrictions, missing case, idempotency, audit retention, list exclusion and concurrent status-change checks passed (isolated SQLite).');
