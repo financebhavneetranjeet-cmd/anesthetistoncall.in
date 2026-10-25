@@ -6,6 +6,7 @@ import { CaseSms } from "@/components/case-sms";
 import Link from "@/components/native-link";
 import { CaseResponderMap } from "./case-responder-map";
 import { NotificationBell } from "@/components/notifications/notification-bell";
+import type { DashboardRole } from "@/lib/dashboard-roles";
 import { DashboardChoices } from "@/components/auth/dashboard-choices";
 
 type CaseItem = {
@@ -67,7 +68,9 @@ export function CasesDashboard({
   viewerUserId,
   dualDashboard,
   displayName,
+  dashboardRoles,
 }: {
+  dashboardRoles?: DashboardRole[];
   displayName?: string;
   role: string;
   approved: boolean;
@@ -159,7 +162,7 @@ export function CasesDashboard({
   return (
     <main className="aoc-dashboard min-h-dvh bg-slate-50 px-3 py-5 sm:px-4 sm:py-8">
       <div className="mx-auto max-w-5xl">
-        {dualDashboard && <div className="mb-5"><DashboardChoices roles={["anesthetist", "admin"]} currentRole={role} /></div>}
+        {(dashboardRoles ? dashboardRoles.length > 1 : dualDashboard) && <div className="mb-5"><DashboardChoices roles={dashboardRoles ?? ["anesthetist", "admin"]} currentRole={role} /></div>}
         <header className={isPoster ? "flex flex-wrap items-start justify-between gap-5 rounded-3xl border border-blue-100 bg-gradient-to-br from-blue-50 via-white to-indigo-50 p-5 shadow-sm sm:p-7" : "flex flex-wrap items-start justify-between gap-4"}>
           <div>
             <p className="text-sm font-semibold text-blue-700">
