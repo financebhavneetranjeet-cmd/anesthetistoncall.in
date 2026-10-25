@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { ArrowRightLeft, CalendarClock, RefreshCw } from "lucide-react";
+import { ArrowRightLeft, CalendarClock, RefreshCw, Building2, Stethoscope, Plus, Clock3, ClipboardList, UserRoundCheck, MessageSquare } from "lucide-react";
 import { CaseSms } from "@/components/case-sms";
 import Link from "@/components/native-link";
 import { CaseResponderMap } from "./case-responder-map";
@@ -66,12 +66,16 @@ export function CasesDashboard({
   approved,
   viewerUserId,
   dualDashboard,
+  displayName,
 }: {
+  displayName?: string;
   role: string;
   approved: boolean;
   viewerUserId: string;
   dualDashboard: boolean;
 }) {
+  const isPoster = role === "hospital" || role === "surgeon";
+  const [loaded, setLoaded] = useState(false);
   const [items, setItems] = useState<CaseItem[]>([]);
   const [responses, setResponses] = useState<Record<string, ResponseItem[]>>(
     {},
@@ -87,7 +91,7 @@ export function CasesDashboard({
       cases: CaseItem[];
       error?: { message?: string };
     };
-    if (response.ok) setItems(result.cases.filter(item => new Date(item.expiresAt).getTime() > Date.now()));
+    if (response.ok) { setItems(result.cases.filter(item => new Date(item.expiresAt).getTime() > Date.now())); setLoaded(true); }
     else setMessage(result.error?.message ?? "Unable to load cases.");
   }, []);
   useEffect(() => {
@@ -156,18 +160,20 @@ export function CasesDashboard({
     <main className="aoc-dashboard min-h-dvh bg-slate-50 px-3 py-5 sm:px-4 sm:py-8">
       <div className="mx-auto max-w-5xl">
         {dualDashboard && <div className="mb-5"><DashboardChoices roles={["anesthetist", "admin"]} currentRole={role} /></div>}
-        <header className="flex flex-wrap items-start justify-between gap-4">
+        <header className={isPoster ? "flex flex-wrap items-start justify-between gap-5 rounded-3xl border border-blue-100 bg-gradient-to-br from-blue-50 via-white to-indigo-50 p-5 shadow-sm sm:p-7" : "flex flex-wrap items-start justify-between gap-4"}>
           <div>
             <p className="text-sm font-semibold text-blue-700">
               ANESTHETIST ON CALL
             </p>
-            <h1 className="text-2xl font-bold sm:text-3xl">Your cases</h1>
+            {isPoster && <span className="mt-4 inline-flex items-center gap-2 rounded-full border border-blue-200 bg-white px-3 py-1 text-xs font-semibold text-blue-800">{role === "hospital" ? <Building2 aria-hidden="true" className="size-4" /> : <Stethoscope aria-hidden="true" className="size-4" />}{role === "hospital" ? "Hospital dashboard" : "Surgeon dashboard"}</span>}
+            <h1 className="mt-2 break-words text-2xl font-bold sm:text-3xl">{isPoster ? displayName || (role === "hospital" ? "Hospital dashboard" : "Surgeon dashboard") : "Your cases"}</h1>
+            {isPoster && <p className="mt-2 max-w-lg text-sm leading-6">Your cases, responses and anaesthesia support in one place.</p>}
           </div>
-          <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:gap-3">
+          <div className="grid w-full grid-cols-2 items-center gap-2 sm:flex sm:w-auto sm:flex-wrap sm:gap-3">
             <button type="button" onClick={()=>window.location.reload()} className="group inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl border border-slate-300 bg-white px-4 py-3 font-semibold text-slate-700 shadow-sm transition hover:border-blue-400 hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"><RefreshCw aria-hidden="true" className="size-5 shrink-0 motion-safe:transition-transform motion-safe:group-hover:rotate-180" />Refresh page</button>
             {role !== "anesthetist" && <NotificationBell />}
             {role === "hospital" || role === "surgeon" ? (
-              (role === "surgeon" || approved) && <Link href={role === "surgeon" ? "/planned" : "/cases/new"} className="grid min-h-12 place-items-center rounded-xl bg-blue-700 px-4 py-2 font-semibold text-white">Post a Case</Link>
+              (role === "surgeon" || approved) && <Link href={role === "surgeon" ? "/planned" : "/cases/new"} className="order-first col-span-2 inline-flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-gradient-to-br from-blue-700 to-indigo-800 px-6 py-4 text-lg font-bold text-white shadow-md transition hover:from-blue-800 hover:to-indigo-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 sm:order-none"><Plus aria-hidden="true" className="size-6" />Post a Case</Link>
             ) : <>
             <Link
               href="/calendar"
@@ -196,6 +202,12 @@ export function CasesDashboard({
             </>}
           </div>
         </header>
+        {isPoster && <section aria-label="Case overview" aria-busy={!loaded} className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
+          <OverviewCard label="Active Cases" value={loaded ? items.length : null} icon={<ClipboardList aria-hidden="true" className="size-5" />} tone="blue" />
+          <OverviewCard label="Awaiting Selection" value={loaded ? items.filter(item=>item.status === "open").length : null} icon={<Clock3 aria-hidden="true" className="size-5" />} tone="amber" />
+          <OverviewCard label="Selected / Assigned" value={loaded ? items.filter(item=>["offered","assigned"].includes(item.status)).length : null} icon={<UserRoundCheck aria-hidden="true" className="size-5" />} tone="emerald" />
+          <p className="col-span-2 text-xs leading-5 sm:col-span-3">Counts cover cases currently shown in the active dashboard’s 12-hour window. Selection may still await acceptance.</p>
+        </section>}
         {message && (
           <p
             role="status"
@@ -207,23 +219,23 @@ export function CasesDashboard({
         <div className="mt-6 grid gap-4 sm:mt-7 sm:gap-5">
           {items.length === 0 && (
             <div className="rounded-2xl border bg-white p-6 text-black sm:p-8">
-              No cases available right now.
+              {loaded ? "No cases available right now." : "Loading your cases…"}
             </div>
           )}
           {items.map((item) => (
             <article
               id={`case-${item.id}`}
               key={item.id}
-              className="min-w-0 rounded-2xl border bg-white p-4 shadow-sm sm:p-5"
+              className={isPoster ? "min-w-0 rounded-3xl border border-slate-200 border-l-4 border-l-blue-600 bg-white p-5 shadow-sm sm:p-6" : "min-w-0 rounded-2xl border bg-white p-4 shadow-sm sm:p-5"}
             >
-              <p className="mb-3 font-bold text-blue-800">{item.status === "open" ? "Open case" : "Your active case"}</p>
+              {isPoster ? <div className="mb-4 flex flex-wrap items-center justify-between gap-2"><span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold ${item.status === "assigned" ? "bg-emerald-100 text-emerald-900" : ["open","offered","pending"].includes(item.status) ? "bg-amber-100 text-amber-900" : "bg-slate-100 text-slate-800"}`}><span aria-hidden="true" className="size-1.5 rounded-full bg-current" />{statusLabel(item.status)}</span><span className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-600"><MessageSquare aria-hidden="true" className="size-4" />{item.responseCount} {item.responseCount === 1 ? "response" : "responses"}</span></div> : <p className="mb-3 font-bold text-blue-800">{item.status === "open" ? "Open case" : "Your active case"}</p>}
               <div className="grid min-w-0 gap-3 sm:flex sm:flex-wrap sm:justify-between">
                 <div className="min-w-0">
                   <h2 className="break-words text-xl font-bold">
                     {item.procedureName}
                   </h2>
-                  <p className="mt-1 break-words text-black">At {item.hospitalName}</p>
-                  <p className="mt-2 text-sm leading-6">
+                  <p className="mt-2 break-words font-semibold text-black">At {item.hospitalName}</p>
+                  <p className={isPoster ? "mt-4 rounded-2xl border border-blue-100 bg-blue-50 px-4 py-3 text-lg font-bold leading-7" : "mt-2 text-sm leading-6"}>
                     Reporting time: {new Date(item.scheduledAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "2-digit", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", hour12: true }).replace(/\b(am|pm)\b/g, value => value.toUpperCase())}
                   </p>
                   <p className="mt-2 break-words text-sm text-black">
@@ -300,7 +312,7 @@ export function CasesDashboard({
               {role === "hospital" && item.status === "open" && (
                 <button
                   onClick={() => void showResponses(item.id)}
-                  className="mt-5 min-h-11 w-full rounded-xl border px-4 py-2 font-semibold sm:w-auto"
+                  className="mt-5 min-h-12 w-full rounded-2xl bg-blue-700 px-5 py-3 font-bold text-white shadow-sm transition hover:bg-blue-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 sm:w-auto"
                 >
                   View {item.responseCount} response
                   {item.responseCount === 1 ? "" : "s"}
@@ -325,7 +337,7 @@ export function CasesDashboard({
                     <div className="grid gap-2 sm:flex"><button disabled={!response.latitude||!response.longitude} onClick={()=>setSelectedMapResponder(value=>({...value,[item.id]:response.id}))} className="min-h-11 w-full rounded-lg border border-blue-300 px-3 py-2 font-semibold text-blue-800 disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto">View on Map</button><button
                       disabled={selectingCaseId !== null}
                       onClick={() => void selectAnaesthetist(item.id,response)}
-                      className="min-h-11 w-full rounded-lg bg-blue-700 px-3 py-2 text-white sm:w-auto"
+                      className="min-h-12 w-full rounded-xl bg-emerald-700 px-4 py-3 font-bold text-white transition hover:bg-emerald-800 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 sm:w-auto"
                     >
                       {selectingCaseId === item.id ? "Sending selection…" : "Select Anaesthetist"}
                     </button></div>
@@ -407,13 +419,12 @@ export function CasesDashboard({
   );
 }
 
+function OverviewCard({label,value,icon,tone}:{label:string;value:number|null;icon:React.ReactNode;tone:"blue"|"amber"|"emerald"}) {
+  const colors={blue:"bg-blue-50 text-blue-800",amber:"bg-amber-50 text-amber-900",emerald:"bg-emerald-50 text-emerald-800"};
+  return <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5"><span className={`inline-flex rounded-xl p-2 ${colors[tone]}`}>{icon}</span><span className="mt-3 block text-3xl font-bold tabular-nums">{value ?? "—"}</span><span className="mt-1 block text-sm font-semibold text-slate-700">{label}</span></div>;
+}
 function statusLabel(status: string) {
-  return status === "offered"
-    ? "Pending Acceptance"
-    : status === "assigned"
-      ? "Assigned"
-      : status === "completed"
-        ? "Completed"
-        : "Open";
+  const labels:Record<string,string>={open:"Awaiting Selection",offered:"Selected · Pending Acceptance",assigned:"Selected / Assigned",pending:"Awaiting Approval",completed:"Completed",cancelled:"Cancelled",replacement_required:"Replacement Required",replacement_searching:"Finding Replacement"};
+  return labels[status] ?? status.replaceAll("_"," ");
 }
 function responseTime(createdAt:string){const seconds=Math.max(0,Math.round((Date.now()-new Date(createdAt).getTime())/1000));if(seconds<60)return `${seconds}s ago`;const minutes=Math.floor(seconds/60);if(minutes<60)return `${minutes} min ago`;const hours=Math.floor(minutes/60);return `${hours} hr ago`;}
