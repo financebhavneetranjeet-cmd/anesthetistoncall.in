@@ -1,4 +1,5 @@
 "use client";
+import { DeleteCompletedCaseButton } from "../delete-completed-case-button";
 import { useCallback, useEffect, useState } from "react";
 import Link from "@/components/native-link";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -285,6 +286,7 @@ export function AdminControlCentre() {
                     </p>
                   </div>
                   <div className="grid grid-cols-2 gap-2 sm:flex">
+                    {c.status === "completed" && <DeleteCompletedCaseButton caseId={c.id} procedure={c.procedureName} onDeleted={() => void load()} />}
                     {c.status === "pending_approval" && (
                       <button
                         onClick={() =>
