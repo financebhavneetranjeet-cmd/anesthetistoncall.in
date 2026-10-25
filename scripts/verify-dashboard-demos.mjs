@@ -20,7 +20,7 @@ try {
  for(const role of ['hospital','surgeon']){
   const element=await page(role);const html=renderToStaticMarkup(element);
   for(const text of ['DEMO','Sample data only','Awaiting Selection','Pending Acceptance','Selected / Assigned','Back to my dashboard','Post a Case'])assert.ok(html.includes(text));
-  assert.ok(html.includes(role==='hospital'?'Amritsar Pain Spine &amp; Arthritis Centre':'Demo Surgeon'));
+  assert.ok(html.includes(role==='hospital'?'ABCD Hospital':'Mr Surgeon'));
   assert.equal((html.match(/<article/g)??[]).length,3);
  }
  const source=readFileSync('app/dashboard-demo/[role]/dashboard-demo.tsx','utf8');
