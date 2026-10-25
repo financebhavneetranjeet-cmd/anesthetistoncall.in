@@ -8,7 +8,7 @@ export function DeleteCompletedCaseButton({ caseId, procedure, onDeleted }: { ca
   const [message, setMessage] = useState("");
   const pending = useRef(false);
   async function remove() {
-    if (pending.current || !window.confirm(`Delete completed case “${procedure}” from the case list? Clinical, payment and audit records will be retained.`)) return;
+    if (pending.current || !window.confirm(`Delete case “${procedure}” from the case list? Clinical, payment and audit records will be retained.`)) return;
     pending.current = true;
     setBusy(true);
     setMessage("");
@@ -21,5 +21,5 @@ export function DeleteCompletedCaseButton({ caseId, procedure, onDeleted }: { ca
     } catch { setMessage("Unable to connect. Please try again."); }
     finally { pending.current = false; setBusy(false); }
   }
-  return <div><button type="button" disabled={busy} onClick={() => void remove()} aria-label={`Delete completed case: ${procedure}`} className="min-h-11 rounded-lg border border-red-200 bg-white px-3 py-2 text-sm font-semibold text-red-700 disabled:opacity-60">{busy ? "Deleting…" : "Delete"}</button>{message && <p role="alert" className="mt-2 text-sm text-red-700">{message}</p>}</div>;
+  return <div><button type="button" disabled={busy} onClick={() => void remove()} aria-label={`Delete case: ${procedure}`} className="min-h-11 rounded-lg border border-red-200 bg-white px-3 py-2 text-sm font-semibold text-red-700 disabled:opacity-60">{busy ? "Deleting…" : "Delete"}</button>{message && <p role="alert" className="mt-2 text-sm text-red-700">{message}</p>}</div>;
 }

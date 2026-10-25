@@ -40,6 +40,7 @@ type Case = {
   hospitalName: string;
   status: string;
   urgency: string;
+  canDelete: number;
   scheduledAt: string;
 };
 type Delivery = {
@@ -286,7 +287,7 @@ export function AdminControlCentre() {
                     </p>
                   </div>
                   <div className="grid grid-cols-2 gap-2 sm:flex">
-                    {c.status === "completed" && <DeleteCompletedCaseButton caseId={c.id} procedure={c.procedureName} onDeleted={() => void load()} />}
+                    {Boolean(c.canDelete) && <DeleteCompletedCaseButton caseId={c.id} procedure={c.procedureName} onDeleted={() => void load()} />}
                     {c.status === "pending_approval" && (
                       <button
                         onClick={() =>
