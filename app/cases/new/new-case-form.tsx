@@ -4,7 +4,7 @@ import { TimeField } from "@/components/time-field";
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
-export function NewCaseForm() {
+export function NewCaseForm({ hospital }: { hospital: { name: string; address: string } }) {
   const router = useRouter();
   const [message, setMessage] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -20,7 +20,7 @@ export function NewCaseForm() {
     requestId.current ??= crypto.randomUUID();
     const body = {
       requestId: requestId.current,
-      procedureName: form.get("procedureName"), location: form.get("location"),
+      procedureName: form.get("procedureName"),
       scheduledAt: new Date(`${String(form.get("caseDate"))}T${String(form.get("reportingTime"))}`).toISOString(),
       offeredFeeRupees: fee ? Number(fee) : undefined, urgency: form.get("emergency") === "yes" ? "emergency" : "routine",
       durationMinutes: duration ? Number(duration) : undefined, biddingEnabled: form.get("biddingEnabled") === "on",
@@ -39,7 +39,11 @@ export function NewCaseForm() {
     {message && <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-red-800">{message}</p>}
     <div className="mt-6 grid min-w-0 gap-4 text-black sm:grid-cols-2">
       <Field name="procedureName" label="Procedure or surgery" required />
-      <Field name="location" label="Hospital or location" required />
+      <div className="grid min-w-0 gap-3 rounded-xl bg-slate-50 p-3 sm:col-span-2">
+        <label className="grid gap-1 text-sm font-medium">Hospital<input readOnly value={hospital.name} className="h-12 min-w-0 w-full rounded-xl border bg-slate-100 p-3 text-slate-900" /></label>
+        <label className="grid gap-1 text-sm font-medium">Hospital location<textarea readOnly value={hospital.address} className="min-h-20 min-w-0 w-full resize-none rounded-xl border bg-slate-100 p-3 text-slate-900" /></label>
+        <p className="text-sm text-slate-600">These details come from your approved hospital profile. Contact the administrator if they need correction.</p>
+      </div>
       <Field name="caseDate" label="Date" type="date" required /><Field name="reportingTime" label="Reporting time" type="time" required />
       <Field name="duration" label="Estimated case duration (minutes)" type="number" min="15" required />
       <label className="grid min-w-0 gap-1 text-sm font-medium">Emergency?<select name="emergency" className="h-12 min-w-0 w-full rounded-xl border p-3"><option value="no">No</option><option value="yes">Yes</option></select></label>

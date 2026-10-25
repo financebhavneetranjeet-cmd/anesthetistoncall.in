@@ -42,17 +42,21 @@ modules['@/lib/server/completion-feedback'] = load('lib/server/completion-feedba
 modules['@/lib/server/case-dashboard-window'] = load('lib/server/case-dashboard-window.ts');
 const cases = load('app/api/cases/route.ts');
 const planned = load('app/api/planned/route.ts');
-const payload = { hospitalId, procedureName: 'Test procedure', location: 'Test Hospital', scheduledAt: new Date(Date.now() + 86400000).toISOString(), offeredFeeRupees: 5000, urgency: 'routine', durationMinutes: 60 };
+const payload = { hospitalId, procedureName: 'Test procedure', location: 'Forged other hospital location', scheduledAt: new Date(Date.now() + 86400000).toISOString(), offeredFeeRupees: 5000, urgency: 'routine', durationMinutes: 60 };
 for (const role of ['hospital', 'surgeon']) {
   user = { id: role, fullName: role === 'hospital' ? 'Test Hospital Administrator' : 'Test Surgeon', role, status: 'verified', accountStatus: 'active', hospitalId: role === 'hospital' ? hospitalId : null, hospitalApprovalStatus: 'approved', clinicianId: 'profile', clinicianVerificationStatus: 'verified' };
   for (const route of role === 'hospital' ? [cases, planned] : [planned]) {
     for (const legacy of [false, true]) {
-      const body = { ...payload, ...(legacy ? { specialty: 'Orthopaedics', anaesthesiaType: 'Spinal' } : {}) };
+      const body = { ...payload, ...(!legacy ? { location: undefined } : {}), ...(legacy ? { specialty: 'Orthopaedics', anaesthesiaType: 'Spinal' } : {}) };
       const response = await route.POST(new Request('https://example.test/api', { method: 'POST', body: JSON.stringify(body) }));
       assert.equal(response.status, 201, await response.clone().text());
       const { case: { id } } = await response.json();
       const saved = db.prepare('SELECT * FROM cases WHERE id=?').get(id);
       assert.equal(saved.specialty, legacy ? 'Orthopaedics' : null);
+      if (route === cases) {
+        assert.equal(saved.hospital_id, hospitalId);
+        assert.equal(saved.location, 'Test Hospital, Test address', 'Approved profile overrides missing or forged location');
+      }
       assert.equal(saved.anaesthesia_type, legacy ? 'Spinal' : 'Not specified');
       const listing = await (await cases.GET()).json();
       assert.ok(listing.cases.some(item => item.id === id), `${role} can read the saved case`);
