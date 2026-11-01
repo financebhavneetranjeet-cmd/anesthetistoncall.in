@@ -8,6 +8,7 @@ import { CaseResponderMap } from "./case-responder-map";
 import { NotificationBell } from "@/components/notifications/notification-bell";
 import type { DashboardRole } from "@/lib/dashboard-roles";
 import { DashboardChoices } from "@/components/auth/dashboard-choices";
+import { AvailableClinicians } from "@/app/availability/available-clinicians";
 
 type CaseItem = {
   id: string;
@@ -205,6 +206,9 @@ export function CasesDashboard({
             </>}
           </div>
         </header>
+        <section id="available-anaesthetists" className="mt-5 rounded-3xl border border-emerald-200 bg-white p-4 shadow-sm sm:p-6">
+          <AvailableClinicians embedded />
+        </section>
         {isPoster && <section aria-label="Case overview" aria-busy={!loaded} className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
           <OverviewCard label="Active Cases" value={loaded ? items.length : null} icon={<ClipboardList aria-hidden="true" className="size-5" />} tone="blue" />
           <OverviewCard label="Awaiting Selection" value={loaded ? items.filter(item=>item.status === "open").length : null} icon={<Clock3 aria-hidden="true" className="size-5" />} tone="amber" />
