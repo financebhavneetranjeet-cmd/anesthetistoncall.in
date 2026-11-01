@@ -20,7 +20,7 @@ const DB={prepare(sql){let args=[];return{bind(...values){args=values;return thi
 let user={id:'owner',role:'hospital',hospitalId:'hospital'};
 const modules={
   'cloudflare:workers':{env:{DB}},zod:{z},
-  '@/lib/server/session':{getSessionUser:async()=>user,isApprovedHospital:u=>u?.role==='hospital'&&u?.hospitalId,isVerifiedClinician:u=>u?.role==='surgeon',isVerifiedAnaesthetist:u=>u?.role==='anesthetist'},
+  '@/lib/server/session':{getSessionUser:async()=>user,hasActiveAccount:u=>Boolean(u && (u.accountStatus??"active")==="active"),isApprovedHospital:u=>u?.role==='hospital'&&u?.hospitalId,isVerifiedClinician:u=>u?.role==='surgeon',isVerifiedAnaesthetist:u=>u?.role==='anesthetist'},
   '@/lib/server/http':{jsonOk:(body,status=200)=>Response.json(body,{status}),jsonError:(message,status=400)=>Response.json({error:{message}},{status})},
   '@/lib/server/completion-feedback':{requireCompletionFeedback:async()=>null},
   '@/lib/server/emergency-availability-service':{getCurrentAnaesthetistAvailability:async()=>({})},
@@ -39,7 +39,18 @@ assert.equal(first.status,200);assert.equal((await first.json()).bids[0].mobile,
 user={id:'other',role:'hospital',hospitalId:'elsewhere'};
 assert.equal((await bids.GET(new Request('https://test.local'),context)).status,404,'other hospital cannot read phone');
 user={id:'doctor',role:'anesthetist'};
-assert.equal((await directory.GET()).status,403,'directory denies non-hospital callers');
+assert.equal((await directory.GET()).status,200,'registered anaesthetists can view available contacts');
+for (const role of ['hospital','surgeon','anesthetist']) {
+  user={id:'registered',role,status:'pending',accountStatus:'active'};
+  const response=await directory.GET();
+  assert.equal(response.status,200,'active registered users can view contacts before approval');
+  assert.equal(response.headers.get('Cache-Control'),'private, no-store');
+  assert.equal((await response.json()).anaesthetists[0].mobile,'9000000001');
+}
+user=null;
+assert.equal((await directory.GET()).status,401,'signed-out visitors cannot read contacts');
+user={id:'blocked',role:'hospital',accountStatus:'blocked'};
+assert.equal((await directory.GET()).status,403,'blocked accounts cannot read contacts');
 user={id:'owner',role:'hospital',hospitalId:'hospital'};
 sqlite.exec("UPDATE clinician_profiles SET available_until=datetime('now','-1 minute') WHERE user_id='doctor'");
 assert.equal((await (await directory.GET()).json()).anaesthetists.length,0,'expired availability is hidden');

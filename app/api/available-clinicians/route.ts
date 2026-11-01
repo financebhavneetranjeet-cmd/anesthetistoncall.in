@@ -1,10 +1,11 @@
 import { env } from "cloudflare:workers";
-import { getSessionUser, isApprovedHospital } from "@/lib/server/session";
+import { getSessionUser, hasActiveAccount } from "@/lib/server/session";
 import { jsonError, jsonOk } from "@/lib/server/http";
 
 export async function GET() {
   const user = await getSessionUser();
-  if (!isApprovedHospital(user)) return jsonError("Approved hospital access required.", 403);
+  if (!user) return jsonError("Sign in to view available anaesthetists and their phone numbers.", 401);
+  if (!hasActiveAccount(user)) return jsonError("Active registered account required.", 403);
   if (!env.DB) return jsonError("Database unavailable.", 503);
   const result = await env.DB.prepare(`SELECT u.id,u.full_name AS name,u.mobile,
       strftime('%Y-%m-%dT%H:%M:%SZ',COALESCE((SELECT MAX(a.end_at) FROM availability_slots a WHERE a.clinician_user_id=u.id
