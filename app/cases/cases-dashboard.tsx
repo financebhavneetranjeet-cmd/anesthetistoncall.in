@@ -47,6 +47,9 @@ type ResponseItem = {
   mobile: string | null;
   qualification: string;
   verificationStatus: string;
+  registrationNumber: string | null;
+  stateCouncil: string | null;
+  nmcRecordMatched: number;
   createdAt: string;
   distanceMetres: number | null;
   etaMinutes: number | null;
@@ -129,6 +132,17 @@ export function CasesDashboard({
     );
     if (response.ok) void load();
     return response.ok;
+  }
+  async function notifyResponder(caseId: string, response: ResponseItem) {
+    try {
+      await act(`/api/cases/${caseId}/notify-responder`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ responseId: response.id }),
+      }, `App notification added for ${response.clinicianName}.`);
+    } catch {
+      setMessage("Unable to send the app notification. Please try again.");
+    }
   }
   async function showResponses(id: string) {
     const response = await fetch(`/api/cases/${id}/bids`);
@@ -336,12 +350,16 @@ export function CasesDashboard({
                     <span className="min-w-0 break-words">
                       <b>{response.clinicianName}</b> · {response.qualification}
                       {contactNumber(response.mobile) ? <span className="mt-1 block text-sm"><span className="font-semibold">Phone: {response.mobile}</span> · <a className="font-bold text-blue-700 underline" href={`tel:${contactNumber(response.mobile)}`}>Call</a> · <a className="font-bold text-blue-700 underline" href={`sms:${contactNumber(response.mobile)}`}>SMS</a></span> : <span className="mt-1 block text-sm text-amber-800">Phone number unavailable. Ask the anaesthetist to update their verified account.</span>}
+                      {response.registrationNumber && <span className="mt-1 block text-sm">
+                        <b>{response.stateCouncil === "Punjab Medical Council" ? "PMC No." : response.stateCouncil ?? "Medical registration"}</b> {response.registrationNumber}
+                        {Boolean(response.nmcRecordMatched) && <span className="ml-2 font-semibold text-emerald-800">Verified against NMC records by Admin</span>}
+                      </span>}
                       <span className="mt-1 block text-sm text-black">Verification: <b className="capitalize text-emerald-700">{response.verificationStatus}</b> · Distance: <b>{response.distanceMetres!=null?`${(response.distanceMetres/1000).toFixed(1)} km`:"Not shared"}</b>{response.etaMinutes?` · ETA ${response.etaMinutes} min`:""} · Responded {responseTime(response.createdAt)}</span>
                       <span className="mt-2 block text-sm text-slate-800">Hospital posted fee: ₹{(item.offeredFeePaise / 100).toLocaleString("en-IN")} · Additional bid: ₹{(response.additionalFeePaise / 100).toLocaleString("en-IN")}</span>
                       <span className="mt-1 block text-base font-bold text-emerald-900">Total demanded fee for anaesthesia: ₹{(response.totalFeePaise / 100).toLocaleString("en-IN")}</span>
                       {response.match && <span className="mt-1 block text-sm text-blue-700"><b>Recommended Match — {response.match.score}/100</b> · {response.match.reasons.join(" • ")}</span>}
                     </span>
-                    <div className="grid gap-2 sm:flex"><button disabled={!response.latitude||!response.longitude} onClick={()=>setSelectedMapResponder(value=>({...value,[item.id]:response.id}))} className="min-h-11 w-full rounded-lg border border-blue-300 px-3 py-2 font-semibold text-blue-800 disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto">View on Map</button><button
+                    <div className="grid gap-2 sm:flex sm:flex-wrap">{role === "hospital" && <button type="button" onClick={() => void notifyResponder(item.id, response)} className="min-h-11 rounded-lg border border-blue-300 px-3 py-2 font-semibold text-blue-800">Send App Notification</button>}<button disabled={!response.latitude||!response.longitude} onClick={()=>setSelectedMapResponder(value=>({...value,[item.id]:response.id}))} className="min-h-11 w-full rounded-lg border border-blue-300 px-3 py-2 font-semibold text-blue-800 disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto">View on Map</button><button
                       disabled={selectingCaseId !== null}
                       onClick={() => void selectAnaesthetist(item.id,response)}
                       className="min-h-12 w-full rounded-xl bg-emerald-700 px-4 py-3 font-bold text-white transition hover:bg-emerald-800 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 sm:w-auto"

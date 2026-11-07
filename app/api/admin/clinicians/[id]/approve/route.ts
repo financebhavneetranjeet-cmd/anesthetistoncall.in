@@ -1,3 +1,4 @@
+import { NMC_RECORD_MATCH_NOTE } from "@/lib/auth/medical-register-verification";
 import { env } from "cloudflare:workers";
 import { isAdmin } from "@/lib/server/admin";
 import { jsonError, jsonOk } from "@/lib/server/http";
@@ -23,7 +24,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   if (mode === "manual" && clinician.pmcCount < 1) return jsonError("PMC certificate must be uploaded before manual approval.", 409, "PMC_DOCUMENT_REQUIRED");
   const pmcStatus = mode === "manual" ? "manual" : "success";
   await env.DB.batch([
-    env.DB.prepare("UPDATE clinician_profiles SET verification_status='verified', pmc_verification_status=?, pmc_verification_checked_at=CURRENT_TIMESTAMP, pmc_verification_note=? WHERE id=?").bind(pmcStatus, mode === "manual" ? "Certificate reviewed by administrator." : "PMC registration verified by administrator.", id),
+    env.DB.prepare("UPDATE clinician_profiles SET verification_status='verified', pmc_verification_status=?, pmc_verification_checked_at=CURRENT_TIMESTAMP, pmc_verification_note=? WHERE id=?").bind(pmcStatus, mode === "manual" ? "Certificate reviewed by administrator." : NMC_RECORD_MATCH_NOTE, id),
     env.DB.prepare("UPDATE users SET status = 'verified', updated_at = CURRENT_TIMESTAMP WHERE id = ? AND status='pending'").bind(clinician.userId),
   ]);
   await recordAdminAudit("clinician_approved", "clinician", id);
