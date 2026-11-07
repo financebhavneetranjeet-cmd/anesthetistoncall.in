@@ -190,6 +190,7 @@ export const clinicianProfiles = sqliteTable("clinician_profiles", {
   userId: text("user_id").notNull().references(() => users.id),
   stateCouncil: text("state_council").notNull().default("Punjab Medical Council"),
   registrationNumber: text("registration_number").notNull(),
+  registrationYear: integer("registration_year"),
   qualification: text("qualification").notNull(),
   city: text("city").notNull().default("Amritsar"),
   verificationStatus: text("verification_status", { enum: ["pending", "verified", "rejected"] }).notNull().default("pending"),
