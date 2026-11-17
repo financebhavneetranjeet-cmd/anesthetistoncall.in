@@ -4,7 +4,7 @@ import { getAdminIdentity } from "@/lib/server/admin";
 import { jsonError, jsonOk } from "@/lib/server/http";
 
 const schema = z.object({
-  action: z.enum(["suspend", "block", "restore", "delete"]),
+  action: z.enum(["suspend", "block", "restore", "delete", "return_for_approval"]),
   reason: z.string().trim().min(3, "A reason is required.").max(500),
   suspensionExpiresAt: z.string().datetime().optional(),
 }).superRefine((value, ctx) => {
@@ -38,13 +38,51 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     ]);
     return jsonOk({ user: { id, accountStatus: "blocked", deleted: true }, recordsRetained: true });
   }
+  if (parsed.data.action === "return_for_approval") {
+    if (request.headers.get("origin") !== new URL(request.url).origin) return jsonError("Same-origin request required.", 403);
+    if (user.accountStatus === "active") return jsonError("Only blocked or suspended accounts can be sent for approval.", 409);
+    const eventId = crypto.randomUUID();
+    const { reason } = parsed.data;
+    const [updated] = await env.DB.batch([
+      env.DB.prepare(`UPDATE users SET account_status='active', status='pending', suspended_until=NULL, updated_at=CURRENT_TIMESTAMP
+        WHERE id=? AND CASE WHEN status='suspended' THEN 'suspended' ELSE account_status END=?
+          AND NOT EXISTS (SELECT 1 FROM user_access_audit_logs WHERE user_id=users.id AND action='delete')
+          AND ((role='hospital' AND EXISTS (SELECT 1 FROM hospitals WHERE owner_user_id=users.id))
+            OR (role IN ('anesthetist','surgeon') AND EXISTS (SELECT 1 FROM clinician_profiles WHERE user_id=users.id)))`).bind(id, user.accountStatus),
+      env.DB.prepare(`INSERT INTO user_access_audit_logs(id,user_id,action,reason,admin_actor,previous_status,new_status)
+        SELECT ?,?,'return_for_approval',?,?,?,'active' WHERE changes()=1`).bind(eventId, id, reason, admin.actor, user.accountStatus),
+      env.DB.prepare(`UPDATE hospitals SET approval_status='pending'
+        WHERE owner_user_id=(SELECT user_id FROM user_access_audit_logs WHERE id=?)`).bind(eventId),
+      env.DB.prepare(`UPDATE clinician_profiles SET verification_status='pending', pmc_verification_status='pending',
+        pmc_verification_checked_at=NULL, pmc_verification_note=NULL, availability_status='unavailable',
+        available_until=NULL, availability_latitude=NULL, availability_longitude=NULL, availability_location_at=NULL,
+        case_notifications_enabled=0 WHERE user_id=(SELECT user_id FROM user_access_audit_logs WHERE id=?)`).bind(eventId),
+      env.DB.prepare(`DELETE FROM sessions WHERE user_id=(SELECT user_id FROM user_access_audit_logs WHERE id=?)`).bind(eventId),
+      env.DB.prepare(`DELETE FROM push_subscriptions WHERE user_id=(SELECT user_id FROM user_access_audit_logs WHERE id=?)`).bind(eventId),
+      env.DB.prepare(`INSERT INTO admin_audit_logs(id,actor_email,action,target_type,target_id,details)
+        SELECT id,admin_actor,'user_return_for_approval','user',user_id,? FROM user_access_audit_logs WHERE id=?`)
+        .bind(JSON.stringify({ reason, previousStatus: user.accountStatus, approvalStatus: "pending" }), eventId),
+    ]);
+    if (!updated.meta.changes) return jsonError("The account changed or its registration profile is missing. Refresh and review the account.", 409);
+    return jsonOk({ user: { id, accountStatus: "active", status: "pending" } });
+  }
   const newStatus = parsed.data.action === "restore" ? "active" : parsed.data.action === "block" ? "blocked" : "suspended";
   if (user.accountStatus === newStatus) return jsonError(`Account is already ${newStatus}.`, 409);
-  await env.DB.batch([
-    env.DB.prepare("UPDATE users SET account_status = ?, suspended_until = ?, status = CASE WHEN ? = 'active' AND status = 'suspended' THEN 'verified' ELSE status END, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND role != 'admin' AND NOT EXISTS (SELECT 1 FROM user_access_audit_logs a WHERE a.user_id=users.id AND a.action='delete')").bind(newStatus, newStatus === "suspended" ? parsed.data.suspensionExpiresAt : null, newStatus, id),
-    env.DB.prepare("INSERT INTO user_access_audit_logs (id, user_id, action, reason, admin_actor, previous_status, new_status, suspension_expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").bind(crypto.randomUUID(), id, parsed.data.action, parsed.data.reason, admin.actor, user.accountStatus, newStatus, newStatus === "suspended" ? parsed.data.suspensionExpiresAt : null),
-    env.DB.prepare("INSERT INTO admin_audit_logs (id, actor_email, action, target_type, target_id, details) VALUES (?, ?, ?, 'user', ?, ?)").bind(crypto.randomUUID(), admin.actor, `user_${parsed.data.action}`, id, JSON.stringify({ reason: parsed.data.reason, previousStatus: user.accountStatus, newStatus })),
-    ...(newStatus === "active" ? [] : [env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(id)]),
+  const eventId = crypto.randomUUID();
+  const expiresAt = newStatus === "suspended" ? parsed.data.suspensionExpiresAt : null;
+  const [updated] = await env.DB.batch([
+    env.DB.prepare(`UPDATE users SET account_status=?, suspended_until=?,
+      status=CASE WHEN ?='active' AND status='suspended' THEN 'verified' ELSE status END, updated_at=CURRENT_TIMESTAMP
+      WHERE id=? AND CASE WHEN status='suspended' THEN 'suspended' ELSE account_status END=?
+        AND NOT EXISTS (SELECT 1 FROM user_access_audit_logs WHERE user_id=users.id AND action='delete')`)
+      .bind(newStatus, expiresAt, newStatus, id, user.accountStatus),
+    env.DB.prepare(`INSERT INTO user_access_audit_logs(id,user_id,action,reason,admin_actor,previous_status,new_status,suspension_expires_at)
+      SELECT ?,?,?,?,?,?,?,? WHERE changes()=1`).bind(eventId, id, parsed.data.action, parsed.data.reason, admin.actor, user.accountStatus, newStatus, expiresAt),
+    env.DB.prepare(`INSERT INTO admin_audit_logs(id,actor_email,action,target_type,target_id,details)
+      SELECT id,admin_actor,?,'user',user_id,? FROM user_access_audit_logs WHERE id=?`)
+      .bind(`user_${parsed.data.action}`, JSON.stringify({ reason: parsed.data.reason, previousStatus: user.accountStatus, newStatus }), eventId),
+    ...(newStatus === "active" ? [] : [env.DB.prepare("DELETE FROM sessions WHERE user_id=(SELECT user_id FROM user_access_audit_logs WHERE id=?)").bind(eventId)]),
   ]);
+  if (!updated.meta.changes) return jsonError("The account changed. Refresh and review the account.", 409);
   return jsonOk({ user: { id, accountStatus: newStatus, suspensionExpiresAt: newStatus === "suspended" ? parsed.data.suspensionExpiresAt : null } });
 }

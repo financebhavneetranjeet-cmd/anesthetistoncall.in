@@ -18,13 +18,63 @@ const modules={'cloudflare:workers':{env:{DB}},zod:{z},'@/lib/server/admin':{get
 function load(file){const exports={};const code=ts.transpileModule(readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;new Function('require','exports',code)(id=>{assert.ok(modules[id],id);return modules[id];},exports);return exports;}
 modules['@/lib/server/admin-case-deletion']=load('lib/server/admin-case-deletion.ts');
 const route=load('app/api/admin/users/[id]/status/route.ts');
-const act=(id,action='delete',reason='Administrator requested deletion')=>route.POST(new Request('https://test/api',{method:'POST',body:JSON.stringify({action,reason})}),{params:Promise.resolve({id})});
+const act=(id,action='delete',reason='Administrator requested deletion',origin='https://test')=>route.POST(new Request('https://test/api',{method:'POST',headers:{origin},body:JSON.stringify({action,reason})}),{params:Promise.resolve({id})});
 assert.equal((await act('hospital')).status,403);
 admin={name:'Test admin',actor:'test@example.test'};
 assert.equal((await act('admin')).status,403,'Admin accounts protected');
 assert.equal((await act('missing')).status,404);
 assert.equal((await act('hospital','delete','')).status,400,'Reason required');
 const login=load('lib/server/login.ts');
+const control=load('app/api/admin/control/route.ts');
+const readControl=async (query='')=>(await control.GET(new Request('https://test/api'+query))).json();
+const sendForApproval=(role,reason='Recheck registration')=>act(role,'return_for_approval',reason);
+db.exec(`
+ UPDATE users SET account_status='blocked' WHERE id IN ('hospital','admin');
+ UPDATE users SET account_status='suspended', suspended_until='2099-01-01' WHERE id='anesthetist';
+ UPDATE users SET status='suspended' WHERE id='surgeon';
+ UPDATE clinician_profiles SET pmc_verification_status='success', pmc_verification_checked_at=CURRENT_TIMESTAMP,
+    pmc_verification_note='Old verification', available_until='2099-01-01', availability_latitude='31.63',
+    availability_longitude='74.87', availability_location_at=CURRENT_TIMESTAMP, case_notifications_enabled=1;
+ INSERT INTO user_access_audit_logs(id,user_id,action,reason,admin_actor,previous_status,new_status,suspension_expires_at)
+    VALUES('prior-suspension','anesthetist','suspend','Original suspension','test@example.test','active','suspended','2025-01-01');
+`);
+const restricted=await readControl('?accountStatus=restricted');
+assert.equal(restricted.stats.restrictedUsers,3);
+assert.deepEqual(restricted.users.map(u=>u.id).sort(),['anesthetist','hospital','surgeon']);
+const adminIdentity=admin;
+admin=null;
+assert.equal((await sendForApproval('hospital')).status,403);
+admin=adminIdentity;
+assert.equal((await sendForApproval('admin')).status,403);
+assert.equal((await sendForApproval('hospital','')).status,400);
+assert.equal((await act('hospital','return_for_approval','Recheck registration','https://other.test')).status,403);
+for(const role of ['hospital','anesthetist','surgeon']){
+ assert.equal((await sendForApproval(role)).status,200);
+ assert.equal((await sendForApproval(role)).status,409,'A repeated request does not requeue the account');
+ const record=db.prepare('SELECT status,account_status,suspended_until FROM users WHERE id=?').get(role);
+ assert.equal(record.status,'pending');
+ assert.equal(record.account_status,'active');
+ assert.equal(record.suspended_until,null);
+ assert.equal(db.prepare('SELECT COUNT(*) n FROM sessions WHERE user_id=?').get(role).n,0,'Existing sessions revoked');
+ const user=await login.findLoginUser(String(100+roles.indexOf(role)),role,false);
+ assert.equal(login.postLoginDestination(user),'/account/pending','Fresh sign-in leads to the pending page');
+}
+const approvals=await readControl('?accountStatus=restricted');
+assert.equal(approvals.stats.restrictedUsers,0);
+assert.equal(approvals.users.length,0);
+assert.equal(approvals.stats.pendingHospitals,1);
+assert.equal(approvals.stats.pendingClinicians,2);
+const hospitalQueue=await(await load('app/api/admin/hospitals/route.ts').GET()).json();
+const clinicianQueue=await(await load('app/api/admin/clinicians/route.ts').GET()).json();
+assert.deepEqual(hospitalQueue.hospitals.map(h=>h.id),['h']);
+assert.deepEqual(clinicianQueue.clinicians.map(c=>c.id).sort(),['anesthetist','surgeon']);
+assert.equal(approvals.accessAudit.filter(a=>a.action==='return_for_approval').length,3);
+assert.equal(approvals.accessAudit.filter(a=>a.id==='prior-suspension').length,1);
+assert.equal(approvals.accessAudit.filter(a=>a.action==='restore').length,0,'Sign-in does not log an expiry restore after requeue');
+assert.equal(approvals.audit.filter(a=>a.action==='user_return_for_approval').length,3);
+assert.equal(db.prepare("SELECT COUNT(*) n FROM clinician_profiles WHERE verification_status='pending' AND pmc_verification_status='pending' AND pmc_verification_checked_at IS NULL AND pmc_verification_note IS NULL AND availability_status='unavailable' AND available_until IS NULL AND availability_latitude IS NULL AND availability_longitude IS NULL AND availability_location_at IS NULL AND case_notifications_enabled=0").get().n,2);
+assert.equal(db.prepare("SELECT COUNT(*) n FROM cases").get().n,1,'Requeue preserves historical cases');
+console.log('Return for approval verified for all three roles, including legacy suspensions, authorization, duplicate requests, approval queues, session revocation, and audit retention.');
 for(const role of ['hospital','anesthetist','surgeon']){
  for(let i=0;i<2;i++)assert.equal((await act(role)).status,200);
  const user=db.prepare('SELECT role,status,account_status AS accountStatus FROM users WHERE id=?').get(role);
@@ -32,6 +82,7 @@ for(const role of ['hospital','anesthetist','surgeon']){
  assert.equal(db.prepare('SELECT COUNT(*) n FROM sessions WHERE user_id=?').get(role).n,0,'Sessions revoked');
  assert.equal(db.prepare("SELECT COUNT(*) n FROM user_access_audit_logs WHERE user_id=? AND action='delete'").get(role).n,1,'No duplicate deletion markers');
  assert.equal((await act(role,'restore')).status,409,'Restore cannot resurrect deleted account');
+ assert.equal((await sendForApproval(role)).status,409,'Requeue cannot resurrect deleted account');
 }
 assert.equal(db.prepare('SELECT COUNT(*) n FROM users').get().n,4,'Accounts retained for historical links');
 assert.equal(db.prepare('SELECT COUNT(*) n FROM cases').get().n,1,'Historical cases retained');

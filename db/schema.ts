@@ -149,7 +149,7 @@ export const adminAuditLogs = sqliteTable("admin_audit_logs", {
 export const userAccessAuditLogs = sqliteTable("user_access_audit_logs", {
   id: text("id").primaryKey(),
   userId: text("user_id").notNull().references(() => users.id),
-  action: text("action", { enum: ["suspend", "block", "restore"] }).notNull(),
+  action: text("action", { enum: ["suspend", "block", "restore", "delete", "return_for_approval"] }).notNull(),
   reason: text("reason").notNull(),
   adminActor: text("admin_actor").notNull(),
   previousStatus: text("previous_status", { enum: ACCOUNT_STATUSES }).notNull(),

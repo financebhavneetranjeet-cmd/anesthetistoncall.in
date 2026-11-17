@@ -18,7 +18,7 @@ type Stats = {
   openCases: number;
   assignedCases: number;
   completedCases: number;
-  suspendedUsers: number;
+  restrictedUsers: number;
 };
 type RoleCounts = { hospitals: number; anesthetists: number; surgeons: number };
 type UserRole = "hospital" | "anesthetist" | "surgeon";
@@ -79,12 +79,12 @@ export function AdminControlCentre() {
   const [caseStatus, setCaseStatus] = useState("all");
   const [tab, setTab] = useState("users");
   const [msg, setMsg] = useState("");
-  const [accessAction, setAccessAction] = useState<{ user: User; action: "suspend" | "block" | "restore" | "delete" } | null>(null);
+  const [accessAction, setAccessAction] = useState<{ user: User; action: "suspend" | "block" | "return_for_approval" | "delete" } | null>(null);
   const [reason, setReason] = useState("");
   const [accessBusy, setAccessBusy] = useState(false);
   const [suspensionHours, setSuspensionHours] = useState("24");
   const load = useCallback(async () => {
-    const p = new URLSearchParams({ q, role: tab === "suspended" ? "all" : userRole, verificationStatus: tab === "suspended" ? "all" : verificationStatus, accountStatus: tab === "suspended" ? "suspended" : accountStatus, caseStatus });
+    const p = new URLSearchParams({ q, role: tab === "restricted" ? "all" : userRole, verificationStatus: tab === "restricted" ? "all" : verificationStatus, accountStatus: tab === "restricted" ? "restricted" : accountStatus, caseStatus });
     const r = await fetch(`/api/admin/control?${p}`);
     const j = (await r.json()) as {
       stats: Stats;
@@ -122,11 +122,15 @@ export function AdminControlCentre() {
     setMsg("");
     try {
       const succeeded = await action(`/api/admin/users/${accessAction.user.id}/status`, { action: accessAction.action, reason: reason.trim(), suspensionExpiresAt });
-      if (succeeded) { setAccessAction(null); setReason(""); }
+      if (succeeded) {
+        if (accessAction.action === "return_for_approval") setMsg("Account sent for approval.");
+        setAccessAction(null);
+        setReason("");
+      }
     } catch { setMsg("Unable to connect. Please try again."); }
     finally { setAccessBusy(false); }
   }
-  const visibleUsers = data ? data.users.filter((user) => tab === "suspended" ? user.accountStatus === "suspended" : user.role === userRole) : [];
+  const visibleUsers = data ? data.users.filter((user) => tab === "restricted" ? user.role !== "admin" && user.accountStatus !== "active" : user.role === userRole) : [];
   return (
     <main className="min-h-dvh bg-slate-100 px-3 py-5 text-slate-950 sm:p-8">
       <div className="mx-auto max-w-7xl">
@@ -205,7 +209,7 @@ export function AdminControlCentre() {
               <input
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
-                placeholder={tab === "users" ? `Search ${userRole}s by name, mobile or email` : tab === "suspended" ? "Search suspended accounts by name, mobile or email" : "Search hospital or case"}
+                placeholder={tab === "users" ? `Search ${userRole}s by name, mobile or email` : tab === "restricted" ? "Search blocked and suspended accounts by name, mobile or email" : "Search hospital or case"}
                 className="min-w-0 flex-1 py-3 outline-none"
               />
             </label>
@@ -233,7 +237,7 @@ export function AdminControlCentre() {
         <nav className="scrollbar-none mt-6 flex snap-x gap-2 overflow-x-auto overscroll-x-contain pb-2">
           {[
             ["users", "Users"],
-            ["suspended", `Suspended accounts${data ? ` (${data.stats.suspendedUsers})` : ""}`],
+            ["restricted", `Blocked & suspended accounts${data ? ` (${data.stats.restrictedUsers})` : ""}`],
             ["cases", "Cases"],
             ["delivery", "Delivery log"],
             ["audit", "Audit log"],
@@ -255,12 +259,13 @@ export function AdminControlCentre() {
             <TabsTrigger value="surgeon" className="min-h-10 px-3 sm:px-4">Surgeons ({Number(data.roleCounts.surgeons ?? 0)})</TabsTrigger>
           </TabsList>
         </Tabs> : null}
+        {msg && !accessAction && <p role="status" className="my-3 text-sm font-medium text-slate-700">{msg}</p>}
         <section className="overflow-hidden rounded-2xl border bg-white">
           {!data ? (
             <p className="p-6 sm:p-8">Loading…</p>
-          ) : tab === "users" || tab === "suspended" ? (
+          ) : tab === "users" || tab === "restricted" ? (
             <div>
-              {tab === "suspended" ? <div className="border-b bg-amber-50 p-4"><h2 className="font-bold text-amber-950">Suspended accounts</h2><p className="mt-1 text-sm text-amber-800">All suspended hospitals, anaesthetists and surgeons are shown together. Use Restore / Reactivate to reinstate an account.</p></div> : null}
+              {tab === "restricted" ? <div className="border-b bg-amber-50 p-4"><h2 className="font-bold text-amber-950">Blocked &amp; suspended accounts</h2><p className="mt-1 text-sm text-amber-800">Send an account to Hospital or Clinician approvals for a fresh review.</p></div> : null}
               {visibleUsers.map((u) => (
                 <article
                   key={u.id}
@@ -272,15 +277,15 @@ export function AdminControlCentre() {
                     <p className="break-words text-sm text-slate-500">
                       {u.role} · {u.mobile} · {u.email ?? "No email"}
                     </p>
-                    <p className="mt-1 text-sm"><StatusBadge value={u.accountStatus} /><span className="ml-2 text-slate-500">Verification: {u.verificationStatus}</span>{u.accountStatus === "suspended" && u.suspendedUntil ? <span className="ml-2 text-amber-700">Until {new Date(u.suspendedUntil).toLocaleString("en-IN", { hour12: true })}</span> : null}</p>
+                    <p className="mt-1 text-sm"><StatusBadge value={u.accountStatus === "active" && u.status === "pending" ? "Pending Admin Approval" : u.accountStatus} /><span className="ml-2 text-slate-500">Verification: {u.verificationStatus}</span>{u.accountStatus === "suspended" && u.suspendedUntil ? <span className="ml-2 text-amber-700">Until {new Date(u.suspendedUntil).toLocaleString("en-IN", { hour12: true })}</span> : null}</p>
                   </div>
                   {u.role !== "admin" && <div className="grid grid-cols-2 gap-2 sm:flex">
-                    {u.accountStatus === "active" ? <><button onClick={() => setAccessAction({ user: u, action: "suspend" })} className="min-h-11 rounded-lg border border-amber-300 px-3 py-2 text-sm font-semibold text-amber-800">Suspend</button><button onClick={() => setAccessAction({ user: u, action: "block" })} className="min-h-11 rounded-lg bg-red-700 px-3 py-2 text-sm font-semibold text-white">Block</button></> : <button onClick={() => setAccessAction({ user: u, action: "restore" })} className="col-span-2 min-h-11 rounded-lg bg-emerald-700 px-3 py-2 text-sm font-semibold text-white">Restore / Reactivate</button>}
+                    {u.accountStatus === "active" ? <><button onClick={() => setAccessAction({ user: u, action: "suspend" })} className="min-h-11 rounded-lg border border-amber-300 px-3 py-2 text-sm font-semibold text-amber-800">Suspend</button><button onClick={() => setAccessAction({ user: u, action: "block" })} className="min-h-11 rounded-lg bg-red-700 px-3 py-2 text-sm font-semibold text-white">Block</button></> : <button onClick={() => { setReason(""); setMsg(""); setAccessAction({ user: u, action: "return_for_approval" }); }} className="col-span-2 min-h-11 rounded-lg bg-blue-700 px-3 py-2 text-sm font-semibold text-white">Send for approval</button>}
                     <button onClick={() => { setReason(""); setAccessAction({ user: u, action: "delete" }); }} className="min-h-11 rounded-lg border border-red-300 px-3 py-2 text-sm font-semibold text-red-700">Delete account</button>
                   </div>}
                 </article>
               ))}
-              {visibleUsers.length === 0 ? <p className="p-8 text-center text-slate-500">{tab === "suspended" ? "No suspended accounts match the current search and filters." : `No ${userRole === "hospital" ? "hospitals" : `${userRole}s`} match the current search and filters.`}</p> : null}
+              {visibleUsers.length === 0 ? <p className="p-8 text-center text-slate-500">{tab === "restricted" ? "No blocked or suspended accounts match your search." : `No ${userRole === "hospital" ? "hospitals" : `${userRole}s`} match the current search and filters.`}</p> : null}
             </div>
           ) : tab === "cases" ? (
             <div>
@@ -371,10 +376,66 @@ export function AdminControlCentre() {
                 </article>
               ))}
             </div>
-          ) : <div>{data.accessAudit.map((a) => <article key={a.id} className="border-b p-4 last:border-0"><div className="flex flex-wrap items-center gap-2"><b>{a.userName}</b><StatusBadge value={a.newStatus} /></div><p className="mt-1 text-sm text-slate-600">{a.previousStatus} → {a.newStatus} · {a.action}</p><p className="mt-1 text-sm">Reason: {a.reason}</p>{a.suspensionExpiresAt ? <p className="mt-1 text-sm text-amber-700">Suspension expires: {new Date(a.suspensionExpiresAt).toLocaleString("en-IN", { hour12: true })}</p> : null}<p className="mt-1 break-words text-xs text-slate-500">{a.adminActor} · {new Date(a.createdAt).toLocaleString("en-IN", { hour12: true })}</p></article>)}</div>}
+          ) : <div>
+            <div className="border-b p-4">
+              <button onClick={() => { setQ(""); setTab("restricted"); }} className="min-h-11 rounded-lg border px-3 py-2 text-sm font-semibold">
+                Manage blocked &amp; suspended accounts
+              </button>
+            </div>
+            {data.accessAudit.map((a) => {
+              const sentForApproval = a.action === "return_for_approval";
+              const status = sentForApproval ? "Pending Admin Approval" : a.newStatus;
+              return (
+                <article key={a.id} className="border-b p-4 last:border-0">
+                  <div className="flex flex-wrap items-center gap-2"><b>{a.userName}</b><StatusBadge value={status} /></div>
+                  <p className="mt-1 text-sm text-slate-600">{a.previousStatus} → {status} · {sentForApproval ? "Sent for approval" : a.action}</p>
+                  <p className="mt-1 text-sm">Reason: {a.reason}</p>
+                  {a.suspensionExpiresAt && <p className="mt-1 text-sm text-amber-700">Suspension expires: {new Date(a.suspensionExpiresAt).toLocaleString("en-IN", { hour12: true })}</p>}
+                  <p className="mt-1 break-words text-xs text-slate-500">{a.adminActor} · {new Date(a.createdAt).toLocaleString("en-IN", { hour12: true })}</p>
+                </article>
+              );
+            })}
+          </div>}
         </section>
       </div>
-      {accessAction && <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/55 p-4" role="dialog" aria-modal="true" aria-labelledby="access-action-title"><section className="w-full max-w-lg rounded-2xl bg-white p-5 shadow-2xl sm:p-6"><h2 id="access-action-title" className="text-xl font-bold capitalize">{accessAction.action} {accessAction.user.fullName}?</h2>{accessAction.user.role === "hospital" && <p className="mt-1 break-words font-semibold text-slate-700">({accessAction.user.hospitalName?.trim() || "Hospital name not provided"})</p>}<p className="mt-2 break-words text-sm text-slate-600">Mobile: {accessAction.user.mobile}</p><p className="mt-2 text-sm leading-6 text-slate-600">{accessAction.action === "delete" ? "This account will be removed from the user list and signed out on every device. It cannot be reactivated using Restore. Existing clinical, case, payment, rating and incident records will be retained." : "This changes protected platform access. Existing clinical, case, payment, rating and incident records will be retained."}</p>{accessAction.action === "suspend" ? <label className="mt-5 block text-sm font-semibold">Suspension period<select value={suspensionHours} onChange={(e) => setSuspensionHours(e.target.value)} className="mt-2 w-full rounded-xl border p-3 font-normal"><option value="24">24 hours</option><option value="72">3 days</option><option value="168">7 days</option><option value="720">30 days</option></select></label> : null}<label className="mt-5 block text-sm font-semibold">Reason<textarea autoFocus value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} rows={4} placeholder="Enter the reason for this action" className="mt-2 w-full rounded-xl border p-3 font-normal outline-none focus:border-blue-600" /></label>{msg && <p role="alert" className="mt-3 text-sm text-red-700">{msg}</p>}<div className="mt-5 grid grid-cols-2 gap-3"><button disabled={accessBusy} onClick={() => { setAccessAction(null); setReason(""); }} className="min-h-12 rounded-xl border font-semibold">Cancel</button><button onClick={() => void confirmAccessAction()} disabled={accessBusy || reason.trim().length < 3} className="min-h-12 rounded-xl bg-slate-900 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40">Confirm {accessAction.action}</button></div></section></div>}
+      {accessAction && (
+        <div className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-slate-950/55 p-4" role="dialog" aria-modal="true" aria-labelledby="access-action-title">
+          <section className="w-full max-w-lg rounded-2xl bg-white p-5 shadow-2xl sm:p-6">
+            <h2 id="access-action-title" className="text-xl font-bold first-letter:uppercase">
+              {accessAction.action === "return_for_approval" ? `Send ${accessAction.user.fullName} for approval?` : `${accessAction.action} ${accessAction.user.fullName}?`}
+            </h2>
+            {accessAction.user.role === "hospital" && <p className="mt-1 break-words font-semibold text-slate-700">({accessAction.user.hospitalName?.trim() || "Hospital name not provided"})</p>}
+            <p className="mt-2 break-words text-sm text-slate-600">Mobile: {accessAction.user.mobile}</p>
+            <p className="mt-2 text-sm leading-6 text-slate-600">
+              {accessAction.action === "delete" && "This account will be removed from the user list and signed out on every device. The profile and related records will be retained for historical reference."}
+              {accessAction.action === "return_for_approval" && "The restriction will be lifted. The account will need fresh admin approval before it can use the platform. Existing records and audit history will be retained."}
+              {(accessAction.action === "suspend" || accessAction.action === "block") && "This changes protected platform access. Existing clinical, case, payment, rating and incident records will be retained."}
+            </p>
+            {accessAction.action === "suspend" && (
+              <label className="mt-5 block text-sm font-semibold">
+                Suspension period
+                <select value={suspensionHours} onChange={(e) => setSuspensionHours(e.target.value)} className="mt-2 w-full rounded-xl border p-3 font-normal">
+                  <option value="24">24 hours</option>
+                  <option value="72">3 days</option>
+                  <option value="168">7 days</option>
+                  <option value="720">30 days</option>
+                </select>
+              </label>
+            )}
+            <label className="mt-5 block text-sm font-semibold">
+              Reason
+              <textarea autoFocus value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} rows={4} placeholder="Enter the reason for this action" className="mt-2 w-full rounded-xl border p-3 font-normal outline-none focus:border-blue-600" />
+            </label>
+            {msg && <p role="alert" className="mt-3 text-sm text-red-700">{msg}</p>}
+            <div className="mt-5 grid grid-cols-2 gap-3">
+              <button disabled={accessBusy} onClick={() => { setAccessAction(null); setReason(""); setMsg(""); }} className="min-h-12 rounded-xl border font-semibold">Cancel</button>
+              <button onClick={() => void confirmAccessAction()} disabled={accessBusy || reason.trim().length < 3} className="min-h-12 rounded-xl bg-slate-900 px-2 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40">
+                {accessAction.action === "return_for_approval" ? "Send for approval" : `Confirm ${accessAction.action}`}
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
     </main>
   );
 }
