@@ -2,12 +2,13 @@ import { env } from "cloudflare:workers";
 import { z } from "zod";
 import { emailSchema } from "@/lib/auth/email";
 import { mobileSchema } from "@/lib/auth/otp";
+import { isRegistrationYear, registrationYearError } from "@/lib/auth/registration-year";
 import { isUserRole } from "@/lib/auth/roles";
 import { jsonError, jsonOk } from "@/lib/server/http";
 import { createSession } from "@/lib/server/session";
 import { notifyAdminsOfRegistration } from "@/lib/server/web-push";
 
-const schema = z.object({ challengeId: z.string().uuid(), fullName: z.string().trim().min(2).max(100), mobile: mobileSchema, email: emailSchema, role: z.enum(["anesthetist", "surgeon"]), stateCouncil: z.string().trim().min(3).max(100), registrationNumber: z.string().trim().min(3).max(50), registrationYear: z.number().int().min(1900).max(new Date().getFullYear()), qualification: z.string().trim().min(2).max(120), city: z.literal("Amritsar") });
+const schema = z.object({ challengeId: z.string().uuid(), fullName: z.string().trim().min(2).max(100), mobile: mobileSchema, email: emailSchema, role: z.enum(["anesthetist", "surgeon"]), stateCouncil: z.string().trim().min(3).max(100), registrationNumber: z.string().trim().min(3).max(50), registrationYear: z.number().refine(isRegistrationYear, () => ({ message: registrationYearError() })), qualification: z.string().trim().min(2).max(120), city: z.literal("Amritsar") });
 
 export async function POST(request: Request) {
   if (!env.DB) return jsonError("Registration database is unavailable.", 503, "DB_UNAVAILABLE");
