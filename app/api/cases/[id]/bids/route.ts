@@ -28,7 +28,7 @@ export async function GET(
 ) {
   if (!env.DB) return jsonError("Database unavailable.", 503);
   const user = await getSessionUser();
-  if (!user || (!isApprovedHospital(user) && !(isVerifiedClinician(user)&&user.role==="surgeon"))) return jsonError("Authorized case poster access required.",403);
+  if (!user || (!isApprovedHospital(user) && !isVerifiedClinician(user))) return jsonError("Authorized case poster access required.",403);
   const { id } = await params;
   const owns = await env.DB.prepare(
     "SELECT c.id,c.hospital_id AS hospitalId,c.posted_by_user_id AS postedByUserId,c.is_emergency AS isEmergency,c.offered_fee_paise AS offeredFeePaise,h.owner_user_id AS hospitalOwnerUserId,h.name AS hospitalName,h.latitude AS hospitalLatitude,h.longitude AS hospitalLongitude FROM cases c JOIN hospitals h ON h.id=c.hospital_id WHERE c.id = ? AND (c.hospital_id = ? OR c.posted_by_user_id=?)",
@@ -101,9 +101,9 @@ export async function POST(
     )
     .run();
   const owner = await env.DB.prepare(
-    "SELECT h.owner_user_id AS id,u.mobile FROM hospitals h JOIN users u ON u.id=h.owner_user_id WHERE h.id = ?",
+    "SELECT u.id,u.mobile FROM cases c JOIN users u ON u.id=c.posted_by_user_id WHERE c.id = ?",
   )
-    .bind(open.hospitalId)
+    .bind(id)
     .first<{ id: string; mobile: string }>();
   if (owner)
     await notifyUser({
